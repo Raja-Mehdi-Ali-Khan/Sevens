@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { CardId, Seat } from "@cardgame/engine";
@@ -30,7 +31,8 @@ interface AnimationLayerProps {
 
 const MAX_CONCURRENT_FLIGHTS = 4;
 const TARGET_SEARCH_TIMEOUT_MS = 500;
-const TILE_HIDE_WATCHDOG_MS = 700;
+const TILE_HIDE_WATCHDOG_MS = 1000;
+const FLIGHT_TIMES = [0, 0.25, 0.5, 0.75, 1] as const;
 
 function toRectLike(rect: DOMRect): RectLike {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
@@ -65,13 +67,13 @@ function FlightClone({
 }) {
   const [showFace, setShowFace] = useState(!flight.isOpponent);
   const finishedRef = useRef(false);
-  const durationSec = flight.isOpponent ? 0.45 : 0.38;
+  const durationSec = flight.isOpponent ? 0.72 : 0.66;
 
   useEffect(() => {
     if (!flight.isOpponent) return;
     const flipTimer = window.setTimeout(() => {
       setShowFace(true);
-    }, Math.round(durationSec * 1000 * 0.4));
+    }, Math.round(durationSec * 1000 * 0.5));
     return () => window.clearTimeout(flipTimer);
   }, [flight.isOpponent, durationSec]);
 
@@ -83,22 +85,44 @@ function FlightClone({
 
   const halfW = flight.width / 2;
   const halfH = flight.height / 2;
+  const fromX = flight.geometry.fromX - halfW;
+  const fromY = flight.geometry.fromY - halfH;
+  const toX = flight.geometry.toX - halfW;
+  const toY = flight.geometry.toY - halfH;
+  const distance = Math.hypot(toX - fromX, toY - fromY);
+  const arcHeight = Math.min(90, Math.max(28, distance * 0.18));
+  const controlX = (fromX + toX) / 2;
+  const controlY = (fromY + toY) / 2 - arcHeight * 2;
+  const path = FLIGHT_TIMES.map((progress) => {
+    const inverse = 1 - progress;
+    return {
+      x: inverse ** 2 * fromX + 2 * inverse * progress * controlX + progress ** 2 * toX,
+      y: inverse ** 2 * fromY + 2 * inverse * progress * controlY + progress ** 2 * toY,
+    };
+  });
+  const landingScale = flight.geometry.scale;
 
   return (
     <m.div
       initial={{
-        x: flight.geometry.fromX - halfW,
-        y: flight.geometry.fromY - halfH,
+        x: fromX,
+        y: fromY,
         scale: 1,
+        rotate: 0,
         opacity: 1,
       }}
       animate={{
-        x: flight.geometry.toX - halfW,
-        y: flight.geometry.toY - halfH,
-        scale: flight.geometry.scale,
+        x: path.map((point) => point.x),
+        y: path.map((point) => point.y),
+        scale: [1, 1.08, Math.max(landingScale, 1.12), 1.04, landingScale],
+        rotate: [0, 72, 180, 288, 360],
         opacity: 1,
       }}
-      transition={{ duration: durationSec, ease: "easeOut" }}
+      transition={{
+        duration: durationSec,
+        ease: "linear",
+        times: [...FLIGHT_TIMES],
+      }}
       onAnimationComplete={finish}
       style={{
         position: "fixed",
@@ -113,7 +137,7 @@ function FlightClone({
     >
       <div className="relative w-full h-full">
         <div
-          className="absolute inset-0 transition-opacity duration-75"
+          className="absolute inset-0 transition-opacity duration-150"
           style={{ opacity: showFace ? 0 : 1 }}
         >
           <PlayingCard
@@ -124,7 +148,7 @@ function FlightClone({
           />
         </div>
         <div
-          className="absolute inset-0 transition-opacity duration-75"
+          className="absolute inset-0 transition-opacity duration-150"
           style={{ opacity: showFace ? 1 : 0 }}
         >
           <PlayingCard
@@ -147,8 +171,24 @@ export function AnimationLayer({
 }: AnimationLayerProps) {
   const shouldReduceMotion = useReducedMotion();
   const [activeFlights, setActiveFlights] = useState<ActiveFlight[]>([]);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(() =>
+    typeof document === "undefined" ? null : document.body,
+  );
   const processedPlayIdsRef = useRef(new Set<number>());
   const watchdogsRef = useRef(new Map<number, number>());
+
+  useEffect(() => {
+    const syncPortalTarget = () => {
+      const fullscreenElement = document.fullscreenElement;
+      setPortalTarget(
+        fullscreenElement instanceof HTMLElement ? fullscreenElement : document.body,
+      );
+    };
+
+    syncPortalTarget();
+    document.addEventListener("fullscreenchange", syncPortalTarget);
+    return () => document.removeEventListener("fullscreenchange", syncPortalTarget);
+  }, []);
 
   const finishFlight = (id: number, cardId: CardId) => {
     const watchdog = watchdogsRef.current.get(id);
@@ -170,7 +210,7 @@ export function AnimationLayer({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (plays.length === 0) return;
 
     for (const play of plays) {
@@ -257,7 +297,9 @@ export function AnimationLayer({
     }
   }, [plays, mySeat, shouldReduceMotion, pendingTapRef, onConsumePlay]);
 
-  return (
+  if (!portalTarget) return null;
+
+  return createPortal(
     <div
       aria-hidden="true"
       className="fixed inset-0 z-[35] pointer-events-none overflow-hidden"
@@ -265,6 +307,7 @@ export function AnimationLayer({
       {activeFlights.map((flight) => (
         <FlightClone key={flight.id} flight={flight} onDone={finishFlight} />
       ))}
-    </div>
+    </div>,
+    portalTarget,
   );
 }

@@ -103,8 +103,9 @@ export function getPlayerView(state: GameState, seat: Seat): PlayerView;
 - The authoritative `GameState` is held in a private room field. **Do not put it in a synced Colyseus schema.** The server sends each client its own JSON `PlayerView` (this guarantees hidden hands cannot leak through state sync).
 - **Room code:** 5 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no 0/O/1/I), case-insensitive, unique among live rooms. Use Colyseus custom room IDs if the current Colyseus version supports it (check its docs); otherwise store the code in room metadata and look the room up with the matchmaker.
 - **Orchestration loop (after the game starts and after every state change):**
-  1. Send each client its `view`, plus any `event`s.
+  1. Send any `event`s first, then each client's `view`. This lets clients hide a played-card destination before rendering the updated table.
   2. If `phase === 'in_round'`, read `getTurnPlan`.
+     - At the start of each round, wait at least `ROUND_START_PAUSE_MS` before processing the first move.
      - `auto_play` / `auto_pass`: wait `AUTO_MOVE_DELAY_MS`, then call `playCard` / `passTurn`, and loop.
      - `await_choice`: start `TURN_TIMEOUT_MS`; on a valid `play` message, apply it; on timeout, play the highest-rank option.
   3. If `phase === 'round_over'`: wait `NEXT_ROUND_DELAY_MS`, then `startNextRound`.
@@ -133,7 +134,7 @@ Server -> client:
 - Screens: Home (create / join by code) -> Lobby (code, seats, host Start button) -> Table -> Round summary -> Game over.
 - Render only from `view`. The client never decides legality; it highlights `legalCards` and sends `play`.
 - A single-option turn shows an "auto-played" message, and a pass shows "<name> has no playable card" to everyone.
-- Layout: local player at the bottom; seats 1, 2, 3 continue to the right (anticlockwise as seen from above) around the table.
+- Layout: local player at the bottom; the next seats are at the right, top, and left (anticlockwise as seen from above). Side seat panels face inward toward the table.
 
 ## 6. Decision log
 - Per-client JSON views instead of Colyseus StateView: simpler, easier to test, harder to leak hidden hands.

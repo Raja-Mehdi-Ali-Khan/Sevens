@@ -12,7 +12,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   const visibleToasts = toasts.slice(-2);
 
   return (
-    <div className="fixed top-12 left-2 right-2 max-w-[440px] mx-auto z-40 flex flex-col gap-1.5 pointer-events-none">
+    <div className="fixed top-12 left-2 right-2 max-w-[440px] mx-auto z-40 flex flex-col items-center gap-1.5 pointer-events-none">
       <AnimatePresence initial={false}>
         {visibleToasts.map((toast) => (
           <m.div
@@ -20,15 +20,15 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
             initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0, transition: { duration: shouldReduceMotion ? 0.12 : 0.15, ease: "easeOut" } }}
             exit={shouldReduceMotion ? { opacity: 0, transition: { duration: 0.12 } } : { opacity: 0, y: -8, transition: { duration: 0.12, ease: "easeIn" } }}
-            className="theme-toast px-3 py-2 rounded-lg shadow-lg pointer-events-auto flex items-center justify-between gap-2"
+            className="theme-toast w-fit max-w-full px-3 py-1 rounded-full shadow-lg pointer-events-auto flex items-center justify-between gap-2"
           >
-            <span className="text-xs leading-snug line-clamp-2 flex-1">
+            <span className="min-w-0 text-xs leading-snug line-clamp-2 flex-1">
               {toast.message}
             </span>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="shrink-0 w-11 h-11 flex items-center justify-center text-[var(--mut)] hover:text-[var(--tx)] text-base font-bold touch-manipulation cursor-pointer"
+              className="shrink-0 w-7 h-7 flex items-center justify-center text-[var(--mut)] hover:text-[var(--tx)] text-base font-bold touch-manipulation cursor-pointer"
               aria-label="Dismiss toast"
             >
               &times;

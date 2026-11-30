@@ -10,6 +10,7 @@ import type { TimingConfig } from "../src/config";
 
 const TEST_TIMINGS: TimingConfig = {
   autoMoveDelayMs: 25,
+  roundStartPauseMs: 0,
   botMoveMinMs: 20,
   botMoveMaxMs: 35,
   turnTimeoutMs: 10_000,
@@ -52,6 +53,7 @@ describe("GameRoom integration", () => {
     await testServer.shutdown();
     GameRoom.timingOverrides = {
       autoMoveDelayMs: 1000,
+      roundStartPauseMs: 1500,
       botMoveMinMs: 700,
       botMoveMaxMs: 1500,
       turnTimeoutMs: 30_000,

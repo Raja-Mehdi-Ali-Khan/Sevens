@@ -22,7 +22,7 @@ export function RoundSummaryScreen({
   const seats: Seat[] = [0, 1, 2, 3];
 
   return (
-    <div className="min-h-[100dvh] bg-transparent flex flex-col justify-between p-3 sm:p-6 overflow-y-auto safe-top safe-bottom select-none">
+    <div className="round-summary-screen h-[100dvh] min-h-0 bg-transparent flex flex-col justify-between p-3 sm:p-6 overflow-y-auto safe-top safe-bottom select-none">
       <div className="theme-panel max-w-md w-full mx-auto rounded-2xl p-4 sm:p-6 space-y-5 my-auto">
         <div className="text-center space-y-1.5">
           <span className="theme-badge uppercase tracking-wider inline-block">

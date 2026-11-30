@@ -83,7 +83,7 @@ describe("gameState reducer", () => {
       auto: false,
     };
     const t1 = createToastFromEvent(cardEvent, lobby);
-    expect(t1?.message).toBe("Alice played 7♥");
+    expect(t1).toBeNull();
 
     const autoCardEvent: GameEvent = {
       type: "card_played",
@@ -92,14 +92,14 @@ describe("gameState reducer", () => {
       auto: true,
     };
     const t2 = createToastFromEvent(autoCardEvent, lobby);
-    expect(t2?.message).toBe("Bob played 7♠ (automatic)");
+    expect(t2).toBeNull();
 
     const passEvent: GameEvent = {
       type: "passed",
       seat: 1,
     };
     const t3 = createToastFromEvent(passEvent, lobby);
-    expect(t3?.message).toBe("Bob has no playable card");
+    expect(t3).toBeNull();
 
     const winEvent: GameEvent = {
       type: "round_won",
@@ -174,5 +174,53 @@ describe("gameState reducer", () => {
     expect(state.passes).toEqual([{ id: 1, seat: 2 }]);
     state = appReducer(state, { type: "CONSUME_PASS", id: 1 });
     expect(state.passes).toEqual([]);
+  });
+
+  it("records moves for the current round and clears history when the round changes", () => {
+    let state: AppState = initialAppState;
+    const roundOneView: PlayerView = {
+      seat: 0,
+      round: 1,
+      phase: "in_round",
+      currentSeat: 0,
+      hand: [{ suit: "H", rank: 7 }],
+      legalCards: ["7H"],
+      turnPlan: "await_choice",
+      table: { H: null, D: null, C: null, S: null },
+      handCounts: [13, 13, 13, 13],
+      playableCounts: [null, null, null, null],
+      totals: [0, 0, 0, 0],
+      roundScores: null,
+      roundWinner: null,
+      winners: null,
+    };
+    state = appReducer(state, { type: "SET_VIEW", view: roundOneView });
+    state = appReducer(state, {
+      type: "ADD_MOVE_HISTORY",
+      event: { type: "card_played", seat: 1, card: { suit: "S", rank: 7 }, auto: true },
+    });
+    state = appReducer(state, {
+      type: "ADD_MOVE_HISTORY",
+      event: { type: "passed", seat: 3 },
+    });
+
+    expect(state.moveHistory).toEqual([
+      {
+        id: 1,
+        event: { type: "card_played", seat: 1, card: { suit: "S", rank: 7 }, auto: true },
+      },
+      { id: 2, event: { type: "passed", seat: 3 } },
+    ]);
+
+    const nextRoundView: PlayerView = { ...roundOneView, round: 2 };
+    state = appReducer(state, { type: "SET_VIEW", view: nextRoundView });
+    expect(state.moveHistory).toEqual([]);
+
+    state = appReducer(state, {
+      type: "ADD_MOVE_HISTORY",
+      event: { type: "passed", seat: 2 },
+    });
+    state = appReducer(state, { type: "RESET" });
+    expect(state.moveHistory).toEqual([]);
   });
 });

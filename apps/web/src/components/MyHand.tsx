@@ -11,10 +11,18 @@ interface MyHandProps {
   legalCards: CardId[];
   isMyChoice: boolean;
   dealVersion?: number;
+  isDealing?: boolean;
   onPlayCard: (cardId: CardId, rect?: DOMRect) => void;
 }
 
-export function MyHand({ hand, legalCards, isMyChoice, dealVersion = 0, onPlayCard }: MyHandProps) {
+export function MyHand({
+  hand,
+  legalCards,
+  isMyChoice,
+  dealVersion = 0,
+  isDealing = false,
+  onPlayCard,
+}: MyHandProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const shouldReduceMotion = useReducedMotion();
   const [metrics, setMetrics] = useState(() => ({
@@ -72,6 +80,8 @@ export function MyHand({ hand, legalCards, isMyChoice, dealVersion = 0, onPlayCa
       ref={containerRef}
       data-hand-container="true"
       className="w-full flex flex-col items-center select-none"
+      aria-hidden={isDealing}
+      style={{ visibility: isDealing ? "hidden" : undefined }}
     >
       <div className="w-full flex flex-col items-center">
         {rows.map((rowCards, rowIndex) => {

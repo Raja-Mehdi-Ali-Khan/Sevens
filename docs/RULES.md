@@ -86,6 +86,7 @@ A pass is public by design: everyone learns that seat had no playable card.
 
 ## 8. Timing policies (server only, not engine rules)
 Defaults, defined as constants in `apps/server/src/config.ts`:
+- `ROUND_START_PAUSE_MS = 1500`: minimum pause after dealing each round before the first move is processed.
 - `AUTO_MOVE_DELAY_MS = 1000`: pause before an automatic play or pass for a human seat, so players can see it.
 - `BOT_MOVE_MIN_MS = 700` and `BOT_MOVE_MAX_MS = 1500`: random delay range for every bot turn (including `auto_play`, `auto_pass`, and `await_choice`).
 - `TURN_TIMEOUT_MS = 30000`: for an `await_choice` turn, on timeout the server plays the legal card with the highest rank.

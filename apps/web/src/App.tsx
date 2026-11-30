@@ -84,10 +84,18 @@ function PreviewTableApp() {
     });
     dispatch({ type: "SET_RECENT_CARD", cardId });
     dispatch({ type: "ENQUEUE_PLAY", seat, card: { suit, rank: rank as 7 }, auto });
+    dispatch({
+      type: "ADD_MOVE_HISTORY",
+      event: { type: "card_played", seat, card: { suit, rank: rank as 7 }, auto },
+    });
   };
 
   const triggerPass = (seat: Seat) => {
     dispatch({ type: "ENQUEUE_PASS", seat });
+    dispatch({
+      type: "ADD_MOVE_HISTORY",
+      event: { type: "passed", seat },
+    });
     const toast = createToastFromEvent({ type: "passed", seat }, state.lobby);
     if (toast) {
       dispatch({ type: "ADD_TOAST", toast });
@@ -244,6 +252,10 @@ function ConnectedApp() {
         if (event.type === "card_played") {
           const cardId = `${event.card.rank}${event.card.suit}` as CardId;
           dispatch({ type: "SET_RECENT_CARD", cardId });
+          dispatch({
+            type: "ADD_MOVE_HISTORY",
+            event,
+          });
           if (screenRef.current === "table") {
             dispatch({
               type: "ENQUEUE_PLAY",
@@ -253,6 +265,10 @@ function ConnectedApp() {
             });
           }
         } else if (event.type === "passed") {
+          dispatch({
+            type: "ADD_MOVE_HISTORY",
+            event,
+          });
           if (screenRef.current === "table") {
             dispatch({ type: "ENQUEUE_PASS", seat: event.seat });
           }
@@ -442,6 +458,7 @@ function ConnectedApp() {
                 lobby={state.lobby}
                 recentCardId={state.recentCardId}
                 passes={state.passes}
+                moveHistory={state.moveHistory}
                 onConsumePass={consumePass}
                 onPlayCard={handlePlayCard}
                 onLeaveRoom={handleLeaveRoom}

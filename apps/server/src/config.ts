@@ -9,6 +9,7 @@ function timingFromEnvironment(name: string, fallback: number): number {
 }
 
 export const AUTO_MOVE_DELAY_MS = timingFromEnvironment("AUTO_MOVE_DELAY_MS", 1000);
+export const ROUND_START_PAUSE_MS = Math.max(1500, timingFromEnvironment("ROUND_START_PAUSE_MS", 1500));
 export const BOT_MOVE_MIN_MS = timingFromEnvironment("BOT_MOVE_MIN_MS", 700);
 export const BOT_MOVE_MAX_MS = timingFromEnvironment("BOT_MOVE_MAX_MS", 1500);
 export const TURN_TIMEOUT_MS = timingFromEnvironment("TURN_TIMEOUT_MS", 30000);
@@ -22,6 +23,7 @@ export const ROOM_CODE_LENGTH = 5;
 
 export interface TimingConfig {
   autoMoveDelayMs: number;
+  roundStartPauseMs: number;
   botMoveMinMs: number;
   botMoveMaxMs: number;
   turnTimeoutMs: number;
@@ -33,6 +35,7 @@ export interface TimingConfig {
 
 export const DEFAULT_TIMINGS: TimingConfig = {
   autoMoveDelayMs: AUTO_MOVE_DELAY_MS,
+  roundStartPauseMs: ROUND_START_PAUSE_MS,
   botMoveMinMs: BOT_MOVE_MIN_MS,
   botMoveMaxMs: BOT_MOVE_MAX_MS,
   turnTimeoutMs: TURN_TIMEOUT_MS,

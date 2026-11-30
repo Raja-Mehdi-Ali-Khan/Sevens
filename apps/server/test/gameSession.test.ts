@@ -62,6 +62,7 @@ class FakeTimers {
 
 const FAST_TIMINGS: TimingConfig = {
   autoMoveDelayMs: 10,
+  roundStartPauseMs: 0,
   botMoveMinMs: 20,
   botMoveMaxMs: 40,
   turnTimeoutMs: 50,
@@ -76,6 +77,7 @@ interface Harness {
   timers: FakeTimers;
   views: Array<{ seat: Seat; view: PlayerView }>;
   events: GameEvent[][];
+  deliveries: string[];
   lobbyUpdates: number;
   emptyRoomTimeouts: number;
 }
@@ -84,13 +86,20 @@ function createHarness(seed = 1, timings = FAST_TIMINGS): Harness {
   const timers = new FakeTimers();
   const views: Array<{ seat: Seat; view: PlayerView }> = [];
   const events: GameEvent[][] = [];
+  const deliveries: string[] = [];
   let lobbyUpdates = 0;
   let emptyRoomTimeouts = 0;
   const session = new GameSession(
     {
       rng: mulberry32(seed),
-      sendView: (seat, view) => views.push({ seat, view }),
-      sendEvents: (batch) => events.push(batch),
+      sendView: (seat, view) => {
+        views.push({ seat, view });
+        deliveries.push("view");
+      },
+      sendEvents: (batch) => {
+        events.push(batch);
+        deliveries.push("events");
+      },
       sendLobby: () => { lobbyUpdates += 1; },
       setTimer: timers.setTimer,
       clearTimer: timers.clearTimer,
@@ -103,6 +112,7 @@ function createHarness(seed = 1, timings = FAST_TIMINGS): Harness {
     timers,
     views,
     events,
+    deliveries,
     get lobbyUpdates() { return lobbyUpdates; },
     get emptyRoomTimeouts() { return emptyRoomTimeouts; },
   };
@@ -120,6 +130,7 @@ function driveUntil(
   timers: FakeTimers,
   predicate: (state: GameState) => boolean,
   limit = 5000,
+  timings: TimingConfig = FAST_TIMINGS,
 ): GameState {
   for (let step = 0; step < limit; step += 1) {
     const state = session.state;
@@ -133,10 +144,10 @@ function driveUntil(
         const result = session.handlePlay(state.currentSeat, cardId(chosen));
         if (!result.ok) throw new Error(result.error);
       } else {
-        timers.advanceBy(FAST_TIMINGS.autoMoveDelayMs);
+        timers.runNext();
       }
     } else {
-      timers.advanceBy(FAST_TIMINGS.nextRoundDelayMs);
+      timers.advanceBy(timings.nextRoundDelayMs);
     }
   }
   throw new Error("Session did not reach the expected state");
@@ -213,6 +224,36 @@ describe("GameSession turn orchestration", () => {
     session.dispose();
   });
 
+  it("waits at least 1.5 seconds before the first move of every round", () => {
+    const timings: TimingConfig = { ...FAST_TIMINGS, roundStartPauseMs: 1500 };
+    const { session, timers } = createHarness(52, timings);
+    fillSeats(session);
+    session.start(0);
+
+    timers.advanceBy(timings.roundStartPauseMs - 1);
+    expect(session.state?.table.H).toBeNull();
+    timers.advanceBy(1);
+    expect(session.state?.table.H).toBeNull();
+    timers.advanceBy(timings.autoMoveDelayMs);
+    expect(session.state?.table.H).toEqual({ low: 7, high: 7 });
+
+    const firstRoundOver = driveUntil(
+      session,
+      timers,
+      (state) => state.phase === "round_over",
+      5000,
+      timings,
+    );
+    timers.advanceBy(timings.nextRoundDelayMs);
+    expect(session.state?.round).toBe(firstRoundOver.round + 1);
+    expect(session.state?.table.H).toBeNull();
+    timers.advanceBy(timings.roundStartPauseMs - 1);
+    expect(session.state?.table.H).toBeNull();
+    timers.advanceBy(1 + timings.autoMoveDelayMs);
+    expect(session.state?.table.H).toEqual({ low: 7, high: 7 });
+    session.dispose();
+  });
+
   it("delays auto-pass turns before advancing", () => {
     const { session, timers } = createHarness(5);
     fillSeats(session);
@@ -231,7 +272,7 @@ describe("GameSession turn orchestration", () => {
   });
 
   it("uses the highest-ranked card when an await-choice turn times out", () => {
-    const { session, timers, events } = createHarness(42);
+    const { session, timers, events, deliveries } = createHarness(42);
     fillSeats(session);
     session.start(0);
     const state = driveUntil(session, timers, (candidate) =>
@@ -240,7 +281,9 @@ describe("GameSession turn orchestration", () => {
     const plan = getTurnPlan(state);
     if (plan.kind !== "await_choice") throw new Error("Expected a choice turn");
     const selected = chooseCardForTimeoutOrBot(plan.options);
+    deliveries.length = 0;
     timers.runNext();
+    expect(deliveries).toEqual(["events", "view", "view", "view", "view"]);
     expect(events.flat()).toContainEqual({ type: "card_played", seat: state.currentSeat, card: selected, auto: false });
     session.dispose();
   });
@@ -325,6 +368,7 @@ describe("GameSession turn orchestration", () => {
   it("finishes all seven rounds for four bots and maintains engine invariants", () => {
     const timings: TimingConfig = {
       autoMoveDelayMs: 0,
+      roundStartPauseMs: 0,
       botMoveMinMs: 0,
       botMoveMaxMs: 0,
       turnTimeoutMs: 0,
@@ -386,6 +430,7 @@ describe("GameSession turn orchestration", () => {
   it("uses bot delay range for bot turns while keeping human timings unchanged", () => {
     const timings: TimingConfig = {
       autoMoveDelayMs: 100,
+      roundStartPauseMs: 0,
       botMoveMinMs: 700,
       botMoveMaxMs: 1500,
       turnTimeoutMs: 3000,

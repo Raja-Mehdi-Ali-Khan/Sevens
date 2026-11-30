@@ -146,7 +146,7 @@ export function PlayingCard({
         <div className="text-left text-base sm:text-lg font-extrabold leading-none">
           {formatRank(card.rank)}
         </div>
-        <div className="text-center text-2xl sm:text-3xl leading-none my-auto">
+        <div className="text-center text-[36px] sm:text-[40px] leading-none my-auto">
           {formatSuit(card.suit)}
         </div>
       </div>

@@ -66,6 +66,7 @@ export class GameSession {
   private currentGame: GameState | null = null;
   private currentHost: Seat | null = null;
   private actionTimer: unknown | null = null;
+  private roundStartPausePending = false;
   private emptyRoomTimer: unknown | null = null;
   private disposed = false;
 
@@ -153,6 +154,7 @@ export class GameSession {
     }
 
     this.currentGame = createGame(this.dependencies.rng);
+    this.roundStartPausePending = true;
     this.publishState([]);
     this.dependencies.sendLobby();
     this.scheduleNextAction();
@@ -227,6 +229,7 @@ export class GameSession {
   }
 
   private publishState(events: GameEvent[]): void {
+    if (events.length > 0) this.dependencies.sendEvents(events);
     if (this.currentGame !== null) {
       for (const seat of SEATS) {
         const player = this.players[seat];
@@ -235,11 +238,13 @@ export class GameSession {
         }
       }
     }
-    if (events.length > 0) this.dependencies.sendEvents(events);
   }
 
   private acceptEngineResult(state: GameState, events: GameEvent[]): void {
     this.currentGame = state;
+    if (events.some((event) => event.type === "round_started")) {
+      this.roundStartPausePending = true;
+    }
     this.publishState(events);
     this.scheduleNextAction();
   }
@@ -264,6 +269,15 @@ export class GameSession {
         const result = startNextRound(this.currentGame, this.dependencies.rng);
         if (result.ok) this.acceptEngineResult(result.value.state, result.value.events);
       }, this.timings.nextRoundDelayMs);
+      return;
+    }
+
+    if (this.roundStartPausePending) {
+      this.roundStartPausePending = false;
+      this.actionTimer = this.schedule(() => {
+        this.actionTimer = null;
+        this.scheduleNextAction();
+      }, this.timings.roundStartPauseMs);
       return;
     }
 

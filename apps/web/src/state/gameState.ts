@@ -1,5 +1,4 @@
 import type { Card, CardId, GameEvent, PlayerView, Seat } from "@cardgame/engine";
-import { formatCard } from "../lib/cards";
 import type { ConnectionStatus, LobbyMessage } from "../net/client";
 
 export interface Toast {
@@ -20,6 +19,13 @@ export interface PassPulseItem {
   seat: Seat;
 }
 
+export type MoveHistoryEvent = Extract<GameEvent, { type: "card_played" | "passed" }>;
+
+export interface MoveHistoryEntry {
+  id: number;
+  event: MoveHistoryEvent;
+}
+
 export type ScreenName = "home" | "lobby" | "table" | "round_over" | "game_over";
 
 export interface AppState {
@@ -36,6 +42,8 @@ export interface AppState {
   nextPlayId: number;
   passes: PassPulseItem[];
   nextPassId: number;
+  moveHistory: MoveHistoryEntry[];
+  nextMoveHistoryId: number;
 }
 
 export const initialAppState: AppState = {
@@ -52,6 +60,8 @@ export const initialAppState: AppState = {
   nextPlayId: 1,
   passes: [],
   nextPassId: 1,
+  moveHistory: [],
+  nextMoveHistoryId: 1,
 };
 
 export type AppAction =
@@ -67,6 +77,7 @@ export type AppAction =
   | { type: "CONSUME_PLAY"; id: number }
   | { type: "ENQUEUE_PASS"; seat: Seat }
   | { type: "CONSUME_PASS"; id: number }
+  | { type: "ADD_MOVE_HISTORY"; event: MoveHistoryEvent }
   | { type: "RESET" };
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -115,14 +126,18 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
     }
 
-    case "SET_VIEW":
+    case "SET_VIEW": {
+      const roundChanged = state.view !== null && state.view.round !== action.view.round;
       return {
         ...state,
         view: action.view,
         mySeat: action.view.seat,
         plays: action.view.phase === "in_round" ? state.plays : [],
         passes: action.view.phase === "in_round" ? state.passes : [],
+        moveHistory: roundChanged ? [] : state.moveHistory,
+        nextMoveHistoryId: roundChanged ? 1 : state.nextMoveHistoryId,
       };
+    }
 
     case "ADD_TOAST":
       return {
@@ -171,6 +186,16 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         passes: state.passes.filter((p) => p.id !== action.id),
       };
 
+    case "ADD_MOVE_HISTORY":
+      return {
+        ...state,
+        moveHistory: [
+          ...state.moveHistory,
+          { id: state.nextMoveHistoryId, event: action.event },
+        ],
+        nextMoveHistoryId: state.nextMoveHistoryId + 1,
+      };
+
     case "RESET":
       return {
         ...initialAppState,
@@ -191,25 +216,9 @@ export function createToastFromEvent(
   };
 
   switch (event.type) {
-    case "card_played": {
-      const name = getPlayerName(event.seat);
-      const cardStr = formatCard(event.card);
-      const autoStr = event.auto ? " (automatic)" : "";
-      return {
-        id: `${Date.now()}-${Math.random()}`,
-        message: `${name} played ${cardStr}${autoStr}`,
-        createdAt: Date.now(),
-      };
-    }
-
-    case "passed": {
-      const name = getPlayerName(event.seat);
-      return {
-        id: `${Date.now()}-${Math.random()}`,
-        message: `${name} has no playable card`,
-        createdAt: Date.now(),
-      };
-    }
+    case "card_played":
+    case "passed":
+      return null;
 
     case "round_won": {
       const name = getPlayerName(event.seat);

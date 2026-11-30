@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
 import type { CardId, PlayerView, Seat } from "@cardgame/engine";
 import { shouldPlayDeal } from "../lib/deal";
 import { getOpponents } from "../lib/layout";
 import type { LobbyMessage } from "../net/client";
-import type { PassPulseItem } from "../state/gameState";
+import type { MoveHistoryEntry, PassPulseItem } from "../state/gameState";
+import { DealAnimation } from "./DealAnimation";
 import { MyHand } from "./MyHand";
+import { PlayHistoryPanel } from "./PlayHistoryPanel";
 import { PlayerSeat } from "./PlayerSeat";
 import { SuitTable } from "./SuitTable";
 
@@ -13,6 +16,7 @@ interface TableScreenProps {
   lobby: LobbyMessage | null;
   recentCardId?: CardId | null;
   passes?: PassPulseItem[];
+  moveHistory?: MoveHistoryEntry[];
   onConsumePass?: (id: number) => void;
   onPlayCard: (cardId: CardId, rect?: DOMRect) => void;
   onLeaveRoom: () => void;
@@ -23,17 +27,21 @@ export function TableScreen({
   lobby,
   recentCardId,
   passes = [],
+  moveHistory = [],
   onConsumePass,
   onPlayCard,
   onLeaveRoom,
 }: TableScreenProps) {
   const [scoresExpanded, setScoresExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenMessage, setFullscreenMessage] = useState<string | null>(null);
   const [passNonces, setPassNonces] = useState<Record<number, number>>({});
   const tableScreenRef = useRef<HTMLDivElement>(null);
   const lastAnimatedRoundRef = useRef<number | null>(null);
-  const dealVersionRef = useRef(0);
+  const [dealVersion, setDealVersion] = useState(0);
+  const [isDealing, setIsDealing] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
   const mySeat = view.seat;
   const opponents = getOpponents(mySeat);
 
@@ -43,12 +51,16 @@ export function TableScreen({
     view.table.C === null &&
     view.table.S === null;
 
-  if (shouldPlayDeal(lastAnimatedRoundRef.current, view.round, tableIsEmpty)) {
-    dealVersionRef.current += 1;
-    lastAnimatedRoundRef.current = view.round;
-  } else if (lastAnimatedRoundRef.current !== view.round) {
-    lastAnimatedRoundRef.current = view.round;
-  }
+  useLayoutEffect(() => {
+    if (shouldReduceMotion) setIsDealing(false);
+    if (shouldPlayDeal(lastAnimatedRoundRef.current, view.round, tableIsEmpty)) {
+      lastAnimatedRoundRef.current = view.round;
+      setIsDealing(!shouldReduceMotion);
+      setDealVersion((version) => version + 1);
+    } else if (lastAnimatedRoundRef.current !== view.round) {
+      lastAnimatedRoundRef.current = view.round;
+    }
+  }, [shouldReduceMotion, tableIsEmpty, view.round]);
 
   useEffect(() => {
     if (passes.length === 0) return;
@@ -144,7 +156,7 @@ export function TableScreen({
   };
 
   return (
-    <div ref={tableScreenRef} className="table-screen bg-transparent flex flex-col overflow-hidden select-none">
+    <div ref={tableScreenRef} className="table-screen relative bg-transparent flex flex-col overflow-hidden select-none">
       {/* (a) Compact Header */}
       <header className="table-section-fixed theme-panel relative z-30 rounded-xl px-3 py-2">
         <div className="flex items-center gap-2">
@@ -175,6 +187,16 @@ export function TableScreen({
             aria-label="Leave room"
           >
             Leave
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            className="theme-button-secondary flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-xs cursor-pointer touch-manipulation"
+            aria-label="Show play history"
+            title="Play history"
+          >
+            History
           </button>
 
           <button
@@ -239,7 +261,7 @@ export function TableScreen({
       {/* (b) Large Oval Table with Players Seated On Boundary */}
       <main className="table-board-region relative">
         <div className="w-full flex-1 min-h-0 flex items-center justify-center py-6 px-2 sm:py-7 sm:px-10">
-          <div className="theme-oval-table relative w-full max-w-[460px] sm:max-w-[580px] mx-auto">
+          <div className="theme-oval-table relative w-[calc(100%-64px)] max-w-[460px] sm:w-full sm:max-w-[580px] mx-auto">
             {/* Top seat centered on top oval boundary */}
             {opponents.find((o) => o.position === "top") && (() => {
               const seat = opponents.find((o) => o.position === "top")!.seat;
@@ -253,7 +275,7 @@ export function TableScreen({
                     isCurrentTurn={view.currentSeat === seat}
                     isBot={isPlayerBot(seat)}
                     passNonce={passNonces[seat] ?? 0}
-                    dealVersion={dealVersionRef.current}
+                    dealVersion={dealVersion}
                   />
                 </div>
               );
@@ -263,16 +285,17 @@ export function TableScreen({
             {opponents.find((o) => o.position === "left") && (() => {
               const seat = opponents.find((o) => o.position === "left")!.seat;
               return (
-                <div className="absolute left-0 top-1/2 -translate-x-1 sm:-translate-x-1/2 -translate-y-1/2 z-20">
+                <div className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20">
                   <PlayerSeat
                     seat={seat}
+                    side="left"
                     name={getPlayerName(seat)}
                     cardCount={view.handCounts[seat] ?? 0}
                     playableCount={view.playableCounts[seat] ?? null}
                     isCurrentTurn={view.currentSeat === seat}
                     isBot={isPlayerBot(seat)}
                     passNonce={passNonces[seat] ?? 0}
-                    dealVersion={dealVersionRef.current}
+                    dealVersion={dealVersion}
                   />
                 </div>
               );
@@ -282,22 +305,26 @@ export function TableScreen({
             {opponents.find((o) => o.position === "right") && (() => {
               const seat = opponents.find((o) => o.position === "right")!.seat;
               return (
-                <div className="absolute right-0 top-1/2 translate-x-1 sm:translate-x-1/2 -translate-y-1/2 z-20">
+                <div className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 z-20">
                   <PlayerSeat
                     seat={seat}
+                    side="right"
                     name={getPlayerName(seat)}
                     cardCount={view.handCounts[seat] ?? 0}
                     playableCount={view.playableCounts[seat] ?? null}
                     isCurrentTurn={view.currentSeat === seat}
                     isBot={isPlayerBot(seat)}
                     passNonce={passNonces[seat] ?? 0}
-                    dealVersion={dealVersionRef.current}
+                    dealVersion={dealVersion}
                   />
                 </div>
               );
             })()}
 
             <SuitTable table={view.table} recentCardId={recentCardId} />
+            {dealVersion > 0 && (
+              <DealAnimation key={dealVersion} onComplete={() => setIsDealing(false)} />
+            )}
           </div>
         </div>
       </main>
@@ -321,10 +348,20 @@ export function TableScreen({
           hand={view.hand}
           legalCards={view.legalCards}
           isMyChoice={isMyChoice}
-          dealVersion={dealVersionRef.current}
+          dealVersion={dealVersion}
+          isDealing={isDealing}
           onPlayCard={onPlayCard}
         />
       </footer>
+
+      {historyOpen && (
+        <PlayHistoryPanel
+          entries={moveHistory}
+          lobby={lobby}
+          round={view.round}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ interface PlayerSeatProps {
   playableCount: number | null;
   isCurrentTurn: boolean;
   isBot: boolean;
+  side?: "left" | "right";
   passNonce?: number;
   dealVersion?: number;
 }
@@ -22,6 +23,7 @@ export function PlayerSeat({
   playableCount,
   isCurrentTurn,
   isBot,
+  side,
   passNonce = 0,
   dealVersion = 0,
 }: PlayerSeatProps) {
@@ -44,7 +46,7 @@ export function PlayerSeat({
           ? { x: [0, -4, 4, -3, 3, 0], transition: { duration: 0.3 } }
           : undefined
       }
-      className={`theme-seat flex flex-col items-center text-center select-none px-1.5 py-1 sm:px-2.5 sm:py-1.5 min-w-[60px] max-w-[78px] sm:min-w-[84px] sm:max-w-[116px] shadow-md ${
+      className={`theme-seat ${side ? `theme-seat-side-${side}` : ""} flex flex-col items-center text-center select-none px-1.5 py-1 sm:px-2.5 sm:py-1.5 min-w-[60px] max-w-[78px] sm:min-w-[84px] sm:max-w-[116px] shadow-md ${
         isCurrentTurn ? "theme-turn" : ""
       }`}
     >
