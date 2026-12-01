@@ -9,6 +9,7 @@ import * as m from "motion/react-m";
 import type { Card, CardId } from "@cardgame/engine";
 import { useAppReducedMotion } from "../lib/appSettings";
 import { isCardSwipeToTable, type PointerPoint } from "../lib/cardGesture";
+import type { RectLike } from "../lib/flight";
 import { computeHandLayout, splitHandIntoRows } from "../lib/handLayout";
 import { sortHand } from "../lib/cards";
 import { PlayingCard } from "./PlayingCard";
@@ -38,9 +39,15 @@ export function MyHand({
     cardId: CardId;
     start: PointerPoint;
     rect: DOMRect;
+    dropBounds: RectLike | null;
+    isDragging: boolean;
+    isOverTable: boolean;
   } | null>(null);
   const suppressedClickRef = useRef<CardId | null>(null);
   const suppressedClickTimerRef = useRef<number | null>(null);
+  const dragPreviewRef = useRef<HTMLDivElement>(null);
+  const pendingPreviewPositionRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const previewFrameRef = useRef<number | null>(null);
   const shouldReduceMotion = useAppReducedMotion();
   const [dragPreview, setDragPreview] = useState<{
     cardId: CardId;
@@ -93,20 +100,45 @@ export function MyHand({
       suppressedClickTimerRef.current = null;
     };
 
+    const cancelPreviewFrame = () => {
+      if (previewFrameRef.current !== null) {
+        window.cancelAnimationFrame(previewFrameRef.current);
+        previewFrameRef.current = null;
+      }
+      pendingPreviewPositionRef.current = null;
+    };
+
+    const schedulePreviewPosition = (
+      x: number,
+      y: number,
+      offsetX: number,
+      offsetY: number,
+    ) => {
+      pendingPreviewPositionRef.current = { x, y, offsetX, offsetY };
+      if (previewFrameRef.current !== null) return;
+
+      previewFrameRef.current = window.requestAnimationFrame(() => {
+        previewFrameRef.current = null;
+        const position = pendingPreviewPositionRef.current;
+        const preview = dragPreviewRef.current;
+        if (!position || !preview) return;
+        preview.style.transform = `translate3d(${position.x - position.offsetX}px, ${position.y - position.offsetY}px, 0)`;
+      });
+    };
+
     const handlePointerUp = (event: PointerEvent) => {
       const activePointer = activePointerRef.current;
       if (!activePointer || activePointer.pointerId !== event.pointerId) return;
       activePointerRef.current = null;
+      cancelPreviewFrame();
       setDragPreview(null);
       onDragStateChange?.(false);
 
-      const dropTarget = document.querySelector("[data-play-drop-target]");
-      if (!dropTarget) return;
-      const bounds = dropTarget.getBoundingClientRect();
+      if (!activePointer.dropBounds) return;
       const droppedOnTable = isCardSwipeToTable(
         activePointer.start,
         { x: event.clientX, y: event.clientY },
-        { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+        activePointer.dropBounds,
       );
       if (!droppedOnTable) return;
 
@@ -132,30 +164,38 @@ export function MyHand({
       if (!activePointer || activePointer.pointerId !== event.pointerId) return;
       const distanceX = event.clientX - activePointer.start.x;
       const distanceY = event.clientY - activePointer.start.y;
-      if (Math.hypot(distanceX, distanceY) < 6) return;
+      if (!activePointer.isDragging && Math.hypot(distanceX, distanceY) < 6) return;
 
-      setDragPreview({
-        cardId: activePointer.cardId,
-        x: event.clientX,
-        y: event.clientY,
-        offsetX: activePointer.start.x - activePointer.rect.left,
-        offsetY: activePointer.start.y - activePointer.rect.top,
-      });
+      const offsetX = activePointer.start.x - activePointer.rect.left;
+      const offsetY = activePointer.start.y - activePointer.rect.top;
+      if (!activePointer.isDragging) {
+        activePointer.isDragging = true;
+        setDragPreview({
+          cardId: activePointer.cardId,
+          x: event.clientX,
+          y: event.clientY,
+          offsetX,
+          offsetY,
+        });
+      }
+      schedulePreviewPosition(event.clientX, event.clientY, offsetX, offsetY);
 
-      const dropTarget = document.querySelector("[data-play-drop-target]");
-      const bounds = dropTarget?.getBoundingClientRect();
-      onDragStateChange?.(
-        bounds !== undefined &&
-          event.clientX >= bounds.left &&
-          event.clientX <= bounds.right &&
-          event.clientY >= bounds.top &&
-          event.clientY <= bounds.bottom,
-      );
+      const bounds = activePointer.dropBounds;
+      const isOverTable = bounds !== null &&
+        event.clientX >= bounds.left &&
+        event.clientX <= bounds.left + bounds.width &&
+        event.clientY >= bounds.top &&
+        event.clientY <= bounds.top + bounds.height;
+      if (activePointer.isOverTable !== isOverTable) {
+        activePointer.isOverTable = isOverTable;
+        onDragStateChange?.(isOverTable);
+      }
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
       if (activePointerRef.current?.pointerId === event.pointerId) {
         activePointerRef.current = null;
+        cancelPreviewFrame();
         setDragPreview(null);
         onDragStateChange?.(false);
       }
@@ -163,6 +203,7 @@ export function MyHand({
 
     const handleWindowBlur = () => {
       activePointerRef.current = null;
+      cancelPreviewFrame();
       setDragPreview(null);
       onDragStateChange?.(false);
     };
@@ -176,6 +217,7 @@ export function MyHand({
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerCancel);
       window.removeEventListener("blur", handleWindowBlur);
+      cancelPreviewFrame();
       if (suppressedClickTimerRef.current !== null) {
         window.clearTimeout(suppressedClickTimerRef.current);
       }
@@ -185,11 +227,18 @@ export function MyHand({
   const handleCardPointerDown = (cardId: CardId, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
+    const dropTarget = document.querySelector("[data-play-drop-target]");
+    const bounds = dropTarget?.getBoundingClientRect();
     activePointerRef.current = {
       pointerId: event.pointerId,
       cardId,
       start: { x: event.clientX, y: event.clientY },
       rect,
+      dropBounds: bounds
+        ? { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height }
+        : null,
+      isDragging: false,
+      isOverTable: false,
     };
   };
 
@@ -365,11 +414,13 @@ export function MyHand({
       </div>
       {dragPreview && (
         <div
+          ref={dragPreviewRef}
           aria-hidden="true"
           className="pointer-events-none fixed z-[80]"
           style={{
-            left: dragPreview.x - dragPreview.offsetX,
-            top: dragPreview.y - dragPreview.offsetY,
+            left: 0,
+            top: 0,
+            transform: `translate3d(${dragPreview.x - dragPreview.offsetX}px, ${dragPreview.y - dragPreview.offsetY}px, 0)`,
           }}
         >
           <PlayingCard
