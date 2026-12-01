@@ -198,19 +198,41 @@ export class GameSession {
     }, this.timings.reconnectWindowMs);
     this.reconnectTimers.set(seat, handle);
 
+    if (
+      this.currentGame?.phase === "in_round" &&
+      this.currentGame.currentSeat === seat &&
+      getTurnPlan(this.currentGame).kind === "await_choice"
+    ) {
+      this.scheduleNextAction();
+    }
+
     this.publishState([]);
     this.dependencies.sendLobby();
   }
 
   seatReconnected(seat: Seat): boolean {
     const player = this.players[seat];
-    if (!this.started || player === null || player === undefined || player.isBot) return false;
+    if (!this.started || player === null || player === undefined) return false;
 
     this.clearReconnectTimer(seat);
     this.cancelEmptyRoomTimer();
     player.connected = true;
-    if (this.currentGame !== null) this.dependencies.sendView(seat, getPlayerView(this.currentGame, seat));
-    this.dependencies.sendLobby();
+    player.isBot = false;
+
+    if (
+      this.currentGame?.phase === "in_round" &&
+      this.currentGame.currentSeat === seat &&
+      getTurnPlan(this.currentGame).kind === "await_choice"
+    ) {
+      this.scheduleNextAction();
+    }
+
+    this.schedule(() => {
+      if (this.currentGame !== null && player.connected && !player.isBot) {
+        this.dependencies.sendView(seat, getPlayerView(this.currentGame, seat));
+      }
+      this.dependencies.sendLobby();
+    }, 0);
     return true;
   }
 

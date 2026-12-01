@@ -110,7 +110,7 @@ export function getPlayerView(state: GameState, seat: Seat): PlayerView;
      - `await_choice`: start `TURN_TIMEOUT_MS`; on a valid `play` message, apply it; on timeout, play the highest-rank option.
   3. If `phase === 'round_over'`: wait `NEXT_ROUND_DELAY_MS`, then `startNextRound`.
   4. If `phase === 'game_over'`: keep the room open briefly, then dispose.
-- **Disconnects & empty-room cleanup:** allow reconnection for `RECONNECT_WINDOW_MS`; after that a bot plays that seat (keeping the player's name and marked `isBot: true`). If no human seat is connected and no human seat has an active reconnect window, start an `EMPTY_ROOM_DISPOSE_MS` (30s) timer; cancel it if a human reconnects, and when it fires clear all timers and dispose the room.
+- **Disconnects & empty-room cleanup:** allow reconnection for `RECONNECT_WINDOW_MS` (one hour). While disconnected, the seat continues with automatic play; a returning client can reclaim the same seat and receives its current `PlayerView`. After the window, the seat remains a bot. If no human seat is connected and no human seat has an active reconnect window, start an `EMPTY_ROOM_DISPOSE_MS` (30s) timer; cancel it if a human reconnects, and when it fires clear all timers and dispose the room. Game state remains in server memory and does not survive a server restart.
 - **Host & starting:** the lowest connected seat before the game starts. Only the host may send `start`, whenever the room is in the lobby and at least 1 human is seated. On `start`, vacant seats are filled by bots with random names (session seats only, not Colyseus clients) and the room is locked (`this.lock()`) so nobody can join mid-game.
 - Timing constants live in `apps/server/src/config.ts`.
 
@@ -133,6 +133,7 @@ Server -> client:
 ## 5. Client (`apps/web`)
 - Screens: Home (create / join by code) -> Lobby (code, seats, host Start button) -> Table -> Round summary -> Game over.
 - Render only from `view`. The client never decides legality; it highlights `legalCards` and sends `play`.
+- Store the Colyseus reconnection token in `localStorage` so a browser/tab restart can reconnect for up to one hour and restore the current screen from the server's latest lobby/view. The token cannot restore a room after the server process restarts or the reconnect window expires.
 - A single-option turn shows an "auto-played" message, and a pass shows "<name> has no playable card" to everyone.
 - Layout: local player at the bottom; the next seats are at the right, top, and left (anticlockwise as seen from above). Side seat panels face inward toward the table.
 

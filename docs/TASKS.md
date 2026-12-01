@@ -54,6 +54,7 @@ Do phases in order. Do not start a phase until the previous one is green (`npm r
 
 ## Phase 5: Hardening and deploy  Agent: both
 - [ ] Rate limiting, input limits, error screens, reconnect UX
+- [x] Persist reconnect tokens across browser restarts and restore the active game for up to one hour
 - [ ] GitHub Actions: typecheck and test on push
 - [ ] Deploy server (WebSocket host) and client (static host), use `wss://`
 - [ ] Playtest with 4 real people on different networks

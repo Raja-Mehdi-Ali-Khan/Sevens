@@ -57,7 +57,7 @@ describe("GameRoom integration", () => {
       botMoveMinMs: 700,
       botMoveMaxMs: 1500,
       turnTimeoutMs: 30_000,
-      reconnectWindowMs: 60_000,
+      reconnectWindowMs: 3_600_000,
       nextRoundDelayMs: 5000,
       gameOverLingerMs: 60_000,
       emptyRoomDisposeMs: 30_000,
@@ -263,6 +263,29 @@ describe("GameRoom integration", () => {
     expect(received.view?.phase).toBe("game_over");
     expect(received.view?.round).toBe(7);
   }, 60_000);
+
+  it("reconnects a closed client to the same seat and current game view", async () => {
+    const serverRoom = await testServer.createRoom("sevens", {}) as GameRoom;
+    const host = await testServer.connectTo(serverRoom, { name: "ReturningHost" });
+    const firstViews: PlayerView[] = [];
+    host.onMessage("view", (view: PlayerView) => firstViews.push(view));
+    host.send("start");
+    await waitUntil(() => firstViews.length > 0, "Host did not receive the initial game view");
+
+    const token = host.reconnectionToken;
+    await host.leave(false);
+    await delay(100);
+    const reconnectingRoom = await testServer.sdk.reconnect(token);
+    const resumedViews: PlayerView[] = [];
+    reconnectingRoom.onMessage("view", (view: PlayerView) => resumedViews.push(view));
+    await waitUntil(() => resumedViews.length > 0, "Reconnected client did not receive its game view");
+
+    const resumedView = resumedViews[resumedViews.length - 1]!;
+    expect(resumedView.seat).toBe(firstViews[0]?.seat);
+    expect(resumedView.round).toBeGreaterThanOrEqual(firstViews[0]!.round);
+    expect(resumedView.table).not.toEqual(firstViews[0]!.table);
+    await reconnectingRoom.leave();
+  }, 10_000);
 
   it("allows 2 humans plus 2 bots to play 7 rounds with disjoint hands", async () => {
     const serverRoom = await testServer.createRoom("sevens", {}) as GameRoom;

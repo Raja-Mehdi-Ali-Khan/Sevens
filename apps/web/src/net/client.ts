@@ -1,4 +1,5 @@
-import { Client, Room } from "@colyseus/sdk";
+import { Client, ErrorCode, MatchMakeError } from "@colyseus/sdk";
+import type { Room } from "@colyseus/sdk";
 import type { CardId, GameEvent, PlayerView, Seat } from "@cardgame/engine";
 
 // Message typing matching apps/server/src/messages.ts without runtime zod dependency
@@ -56,30 +57,65 @@ export class NetworkClient {
 
   getReconnectionToken(): string | null {
     try {
+      if (typeof localStorage !== "undefined") {
+        const token = localStorage.getItem(RECONNECT_STORAGE_KEY);
+        if (token !== null) return token;
+      }
+    } catch {
+      // Persistent storage can be blocked; try the tab-scoped fallback below.
+    }
+
+    try {
       if (typeof sessionStorage === "undefined") return null;
-      return sessionStorage.getItem(RECONNECT_STORAGE_KEY);
+      const token = sessionStorage.getItem(RECONNECT_STORAGE_KEY);
+      if (token === null) return null;
+
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(RECONNECT_STORAGE_KEY, token);
+          sessionStorage.removeItem(RECONNECT_STORAGE_KEY);
+        }
+      } catch {
+        // Keep the legacy token usable even if it cannot be migrated.
+      }
+      return token;
     } catch {
       return null;
     }
   }
 
   private saveReconnectionToken(token: string): void {
+    let savedPersistently = false;
     try {
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.setItem(RECONNECT_STORAGE_KEY, token);
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(RECONNECT_STORAGE_KEY, token);
+        savedPersistently = true;
       }
     } catch {
-      // Storage might be restricted
+      // Fall back to the current tab if persistent storage is unavailable.
+    }
+
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        if (savedPersistently) sessionStorage.removeItem(RECONNECT_STORAGE_KEY);
+        else sessionStorage.setItem(RECONNECT_STORAGE_KEY, token);
+      }
+    } catch {
+      // Storage may be unavailable in restricted browser contexts.
     }
   }
 
   clearReconnectionToken(): void {
     try {
-      if (typeof sessionStorage !== "undefined") {
-        sessionStorage.removeItem(RECONNECT_STORAGE_KEY);
-      }
+      if (typeof localStorage !== "undefined") localStorage.removeItem(RECONNECT_STORAGE_KEY);
     } catch {
-      // Storage might be restricted
+      // Best-effort cleanup when persistent storage is restricted.
+    }
+
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(RECONNECT_STORAGE_KEY);
+    } catch {
+      // Best-effort cleanup when session storage is restricted.
     }
   }
 
@@ -173,7 +209,12 @@ export class NetworkClient {
       this.callbacks?.onStatusChange("connected");
       return room;
     } catch (err) {
-      this.clearReconnectionToken();
+      if (
+        err instanceof MatchMakeError &&
+        (err.code === ErrorCode.MATCHMAKE_EXPIRED || err.code === ErrorCode.MATCHMAKE_INVALID_ROOM_ID)
+      ) {
+        this.clearReconnectionToken();
+      }
       this.callbacks?.onStatusChange("disconnected", "Reconnection expired or failed");
       return null;
     }

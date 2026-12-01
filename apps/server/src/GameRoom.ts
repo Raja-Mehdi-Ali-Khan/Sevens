@@ -3,6 +3,7 @@ import { secureRng } from "@cardgame/engine";
 import type { GameEvent, PlayerView, Seat } from "@cardgame/engine";
 import {
   DEFAULT_TIMINGS,
+  GAME_OVER_LINGER_MS,
   MAX_MESSAGES_PER_SECOND,
   type TimingConfig,
 } from "./config";
@@ -27,7 +28,11 @@ export class GameRoom extends Room {
   private readonly seatBySession = new Map<string, Seat>();
   private readonly clientsBySeat = new Map<Seat, Client>();
   private readonly messageBuckets = new Map<string, MessageBucket>();
+  private readonly pendingReconnections = new Set<string>();
   private shuttingDown = false;
+  private gameOverReady = false;
+  private gameOverAwaitingReconnect = false;
+  private gameOverDisposalTimer: ReturnType<typeof setTimeout> | null = null;
 
   onCreate(): void {
     this.code = generateRoomCode();
@@ -42,8 +47,9 @@ export class GameRoom extends Room {
         setTimer: (callback, milliseconds) => setTimeout(callback, milliseconds),
         clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
         onGameOverReady: () => {
-          this.shuttingDown = true;
-          void this.disconnect();
+          this.gameOverReady = true;
+          this.gameOverAwaitingReconnect = this.pendingReconnections.size > 0;
+          if (!this.gameOverAwaitingReconnect) this.scheduleGameOverDisposal(0);
         },
         onEmptyRoomTimeout: () => {
           this.shuttingDown = true;
@@ -89,11 +95,7 @@ export class GameRoom extends Room {
     if (seat === undefined || !this.session.started || this.shuttingDown) return;
 
     this.session.seatDisconnected(seat);
-    try {
-      await this.allowReconnection(client, GameRoom.timingOverrides.reconnectWindowMs / 1000);
-    } catch {
-      // The session's injected timer performs permanent bot takeover at the same deadline.
-    }
+    await this.reserveReconnection(client);
   }
 
   onReconnect(client: Client): void {
@@ -122,17 +124,53 @@ export class GameRoom extends Room {
 
     if (code === CloseCode.CONSENTED && !this.shuttingDown) {
       this.session.seatDisconnected(seat);
-      try {
-        await this.allowReconnection(client, GameRoom.timingOverrides.reconnectWindowMs / 1000);
-      } catch {
-        // The session owns the seat and will convert it to a bot after the window.
-      }
+      await this.reserveReconnection(client);
     }
   }
 
   onDispose(): void {
+    if (this.gameOverDisposalTimer !== null) clearTimeout(this.gameOverDisposalTimer);
     this.session?.dispose();
     releaseRoomCode(this.code);
+  }
+
+  private async reserveReconnection(client: Client): Promise<void> {
+    this.pendingReconnections.add(client.sessionId);
+    if (this.gameOverDisposalTimer !== null) {
+      clearTimeout(this.gameOverDisposalTimer);
+      this.gameOverDisposalTimer = null;
+      this.gameOverAwaitingReconnect = true;
+    }
+
+    try {
+      await this.allowReconnection(client, GameRoom.timingOverrides.reconnectWindowMs / 1000);
+    } catch {
+      // The session timer performs bot takeover when the reconnect window expires.
+    } finally {
+      this.pendingReconnections.delete(client.sessionId);
+      if (this.gameOverReady && this.pendingReconnections.size === 0) {
+        const delay = this.gameOverAwaitingReconnect ? GAME_OVER_LINGER_MS : 0;
+        this.gameOverAwaitingReconnect = false;
+        this.scheduleGameOverDisposal(delay);
+      }
+    }
+  }
+
+  private scheduleGameOverDisposal(delayMs: number): void {
+    if (
+      this.shuttingDown ||
+      this.pendingReconnections.size > 0 ||
+      this.gameOverDisposalTimer !== null
+    ) {
+      return;
+    }
+
+    this.gameOverDisposalTimer = setTimeout(() => {
+      this.gameOverDisposalTimer = null;
+      if (this.shuttingDown || this.pendingReconnections.size > 0) return;
+      this.shuttingDown = true;
+      void this.disconnect();
+    }, delayMs);
   }
 
   private handleStartMessage(client: Client, payload: unknown): void {

@@ -90,9 +90,9 @@ Defaults, defined as constants in `apps/server/src/config.ts`:
 - `AUTO_MOVE_DELAY_MS = 1000`: pause before an automatic play or pass for a human seat, so players can see it.
 - `BOT_MOVE_MIN_MS = 700` and `BOT_MOVE_MAX_MS = 1500`: random delay range for every bot turn (including `auto_play`, `auto_pass`, and `await_choice`).
 - `TURN_TIMEOUT_MS = 30000`: for an `await_choice` turn, on timeout the server plays the legal card with the highest rank.
-- `RECONNECT_WINDOW_MS = 60000`: after a disconnect, then a simple bot takes the seat (bot plays the highest-rank legal card).
+- `RECONNECT_WINDOW_MS = 3600000`: after a disconnect, the seat continues with automatic play while its reconnect token remains valid; the player may reclaim the same seat and current game view for up to one hour. After the window, the seat remains a bot.
 - `NEXT_ROUND_DELAY_MS = 5000`: pause on the round summary before dealing the next round.
-- `EMPTY_ROOM_DISPOSE_MS = 30000`: grace period before disposing a room with no connected humans and no active reconnect windows.
+- `EMPTY_ROOM_DISPOSE_MS = 30000`: grace period before disposing a room with no connected humans and no active reconnect windows. Game state remains in server memory and does not survive a server restart.
 
 ## 9. Out of scope for v1
 5-player mode, spectators, accounts, chat, persistence, tiebreakers, custom rule variants.

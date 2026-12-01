@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardId, getLegalMoves, getTurnPlan, mulberry32 } from "@cardgame/engine";
+import { cardId, getLegalMoves, getPlayerView, getTurnPlan, mulberry32 } from "@cardgame/engine";
 import type { Card, GameState, GameEvent, PlayerView, Seat, Suit } from "@cardgame/engine";
 import type { TimingConfig } from "../src/config";
 import { GameSession } from "../src/gameSession";
@@ -343,9 +343,35 @@ describe("GameSession turn orchestration", () => {
     expect(session.seatReconnected(seat)).toBe(true);
     expect(session.getPlayer(seat)?.connected).toBe(true);
     expect(session.getPlayer(seat)?.isBot).toBe(false);
-    expect(views.slice(viewsBefore).some((entry) => entry.seat === seat)).toBe(true);
+    timers.advanceBy(0);
+    expect(views.slice(viewsBefore)).toContainEqual({
+      seat,
+      view: getPlayerView(session.state!, seat),
+    });
     timers.advanceBy(FAST_TIMINGS.reconnectWindowMs);
     expect(session.getPlayer(seat)?.isBot).toBe(false);
+    session.dispose();
+  });
+
+  it("continues disconnected choice turns automatically", () => {
+    const { session, timers } = createHarness();
+    session.addPlayer("Solo");
+    session.start(0);
+
+    const state = driveUntil(
+      session,
+      timers,
+      (candidate) =>
+        candidate.currentSeat === 0 &&
+        candidate.phase === "in_round" &&
+        getTurnPlan(candidate).kind === "await_choice",
+    );
+    session.seatDisconnected(0);
+
+    timers.advanceBy(FAST_TIMINGS.autoMoveDelayMs);
+
+    expect(session.state).not.toBe(state);
+    expect(session.state?.currentSeat).not.toBe(0);
     session.dispose();
   });
 
