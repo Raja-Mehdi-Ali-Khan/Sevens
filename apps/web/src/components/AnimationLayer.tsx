@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { createPortal } from "react-dom";
-import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
+import { useAppReducedMotion } from "../lib/appSettings";
 import type { CardId, Seat } from "@cardgame/engine";
 import { capFlights, flightGeometry, type FlightGeometry, type RectLike } from "../lib/flight";
 import { addInFlightCard, removeInFlightCard } from "../lib/inFlightStore";
@@ -169,7 +169,7 @@ export function AnimationLayer({
   pendingTapRef,
   onConsumePlay,
 }: AnimationLayerProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const [activeFlights, setActiveFlights] = useState<ActiveFlight[]>([]);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(() =>
     typeof document === "undefined" ? null : document.body,

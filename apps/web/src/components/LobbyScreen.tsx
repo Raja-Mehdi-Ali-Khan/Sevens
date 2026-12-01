@@ -96,8 +96,8 @@ export function LobbyScreen({
   const seats: Seat[] = [0, 1, 2, 3];
 
   return (
-    <div className="min-h-[100dvh] bg-transparent flex flex-col justify-center p-4 safe-area-pt safe-area-pb safe-area-pl safe-area-pr">
-      <div className="theme-panel max-w-[480px] w-full mx-auto rounded-2xl p-5 sm:p-6 space-y-6">
+    <div className="lobby-screen w-full flex-1 min-h-0 overflow-y-auto bg-transparent flex flex-col justify-start p-4 safe-area-pt safe-area-pb safe-area-pl safe-area-pr">
+      <div className="theme-panel max-w-[480px] w-full mx-auto my-auto rounded-2xl p-5 sm:p-6 space-y-6">
         <div className="flex items-center justify-between pb-3 border-b border-[var(--edge)]">
           <div>
             <h2 className="text-xl font-bold text-[var(--tx)] tracking-tight">Game Lobby</h2>

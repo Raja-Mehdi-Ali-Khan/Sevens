@@ -1,7 +1,7 @@
 import { type CSSProperties, type MouseEvent, type PointerEventHandler } from "react";
-import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { CardId } from "@cardgame/engine";
+import { useAppReducedMotion } from "../lib/appSettings";
 import {
   cardAltText,
   formatRank,
@@ -33,7 +33,7 @@ export function PlayingCard({
   onClick,
   onPointerDown,
 }: PlayingCardProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const alt = cardAltText(cardId);
   const isBack = cardId === "back";
   const isCardPlayable = state === "playable";
@@ -165,7 +165,7 @@ export function PlayingCard({
           type="button"
           onClick={onClick}
           onPointerDown={onPointerDown}
-          whileTap={{ scale: 0.96, transition: { duration: 0.08 } }}
+          whileTap={{ opacity: 0.92, transition: { duration: 0.08 } }}
           aria-label={alt}
           style={style}
           data-tile={dataTile}

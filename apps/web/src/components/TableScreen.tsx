@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CardId, PlayerView, Seat } from "@cardgame/engine";
 import { shouldPlayDeal } from "../lib/deal";
 import { getOpponents } from "../lib/layout";
@@ -8,8 +7,15 @@ import type { MoveHistoryEntry, PassPulseItem } from "../state/gameState";
 import { DealAnimation } from "./DealAnimation";
 import { MyHand } from "./MyHand";
 import { PlayHistoryPanel } from "./PlayHistoryPanel";
+import {
+  hasSeenCardTip,
+  markCardTipSeen,
+  useAppReducedMotion,
+} from "../lib/appSettings";
 import { PlayerSeat } from "./PlayerSeat";
 import { SuitTable } from "./SuitTable";
+import { playActionSound } from "../lib/sounds";
+import { triggerHaptic } from "../lib/haptics";
 
 interface TableScreenProps {
   view: PlayerView;
@@ -34,6 +40,8 @@ export function TableScreen({
 }: TableScreenProps) {
   const [scoresExpanded, setScoresExpanded] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [isCardOverTable, setIsCardOverTable] = useState(false);
+  const [showCardTip, setShowCardTip] = useState(() => !hasSeenCardTip());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenMessage, setFullscreenMessage] = useState<string | null>(null);
   const [passNonces, setPassNonces] = useState<Record<number, number>>({});
@@ -41,7 +49,7 @@ export function TableScreen({
   const lastAnimatedRoundRef = useRef<number | null>(null);
   const [dealVersion, setDealVersion] = useState(0);
   const [isDealing, setIsDealing] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const mySeat = view.seat;
   const opponents = getOpponents(mySeat);
 
@@ -111,19 +119,36 @@ export function TableScreen({
   const getStatusLine = (): string => {
     switch (view.turnPlan) {
       case "await_choice":
-        return "Your turn: pick a card";
+        return "Your turn: tap or swipe a highlighted card";
       case "waiting":
-        return `${currentSeatName}'s turn`;
+        return `Waiting for ${currentSeatName} to play`;
       case "auto_play":
-        return "Only one playable card, playing automatically";
+        return "Your only playable card is being played";
       case "auto_pass":
-        return "You have no playable card, skipping";
+        return "No playable cards, skipping your turn";
     }
   };
 
   const isMyChoice = view.turnPlan === "await_choice" && view.currentSeat === mySeat;
   const myTotal = view.totals[mySeat] ?? 0;
   const allSeats: Seat[] = [0, 1, 2, 3];
+
+  const handleDragStateChange = useCallback((isOverTable: boolean) => {
+    setIsCardOverTable(isOverTable);
+  }, []);
+
+  const handlePlayCard = useCallback((cardId: CardId, rect?: DOMRect) => {
+    markCardTipSeen();
+    setShowCardTip(false);
+    triggerHaptic("play");
+    playActionSound("play");
+    onPlayCard(cardId, rect);
+  }, [onPlayCard]);
+
+  const dismissCardTip = () => {
+    markCardTipSeen();
+    setShowCardTip(false);
+  };
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -261,7 +286,12 @@ export function TableScreen({
       {/* (b) Large Oval Table with Players Seated On Boundary */}
       <main className="table-board-region relative">
         <div className="w-full flex-1 min-h-0 flex items-center justify-center py-6 px-2 sm:py-7 sm:px-10">
-          <div data-play-drop-target="true" className="theme-oval-table relative w-[calc(100%-64px)] max-w-[460px] sm:w-full sm:max-w-[580px] mx-auto">
+          <div
+            data-play-drop-target="true"
+            className={`theme-oval-table relative w-[calc(100%-64px)] max-w-[460px] sm:w-full sm:max-w-[580px] mx-auto ${
+              isCardOverTable ? "theme-drop-active" : ""
+            }`}
+          >
             {/* Top seat centered on top oval boundary */}
             {opponents.find((o) => o.position === "top") && (() => {
               const seat = opponents.find((o) => o.position === "top")!.seat;
@@ -332,14 +362,23 @@ export function TableScreen({
       {/* (d) Status Line (just above hand) */}
       <div className="table-section-fixed table-status text-center">
         <div
+          aria-live="polite"
           className={`inline-block rounded-full px-3.5 py-1 text-sm sm:text-base font-bold text-center leading-tight border ${
             isMyChoice
               ? "bg-[var(--acc)] text-[var(--acc2t)] border-[var(--acc)] shadow-[var(--glow)]"
               : "theme-panel text-[var(--acc)] border-[var(--edge)]"
           }`}
         >
-          {getStatusLine()}
+          {isCardOverTable ? "Release to play" : getStatusLine()}
         </div>
+        {showCardTip && isMyChoice && (
+          <div className="mx-auto mt-1 flex max-w-[360px] items-center justify-center gap-2 text-[11px] text-[var(--mut)]">
+            <span>Tap a highlighted card or swipe it toward the table to play.</span>
+            <button type="button" onClick={dismissCardTip} className="font-bold text-[var(--acc)]">
+              Got it
+            </button>
+          </div>
+        )}
       </div>
 
       {/* (e) My Hand (Bottom Thumb Zone) */}
@@ -350,7 +389,8 @@ export function TableScreen({
           isMyChoice={isMyChoice}
           dealVersion={dealVersion}
           isDealing={isDealing}
-          onPlayCard={onPlayCard}
+          onPlayCard={handlePlayCard}
+          onDragStateChange={handleDragStateChange}
         />
       </footer>
 

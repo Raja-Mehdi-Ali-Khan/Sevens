@@ -1,4 +1,5 @@
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { useAppReducedMotion } from "../lib/appSettings";
 import * as m from "motion/react-m";
 import type { ConnectionStatus } from "../net/client";
 
@@ -15,7 +16,7 @@ export function ConnectionBanner({
   serverError,
   onClearError,
 }: ConnectionBannerProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
 
   let bannerKey: string | null = null;
   let content: React.ReactNode = null;

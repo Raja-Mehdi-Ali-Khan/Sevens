@@ -5,9 +5,9 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { Card, CardId } from "@cardgame/engine";
+import { useAppReducedMotion } from "../lib/appSettings";
 import { isCardSwipeToTable, type PointerPoint } from "../lib/cardGesture";
 import { computeHandLayout, splitHandIntoRows } from "../lib/handLayout";
 import { sortHand } from "../lib/cards";
@@ -20,6 +20,7 @@ interface MyHandProps {
   dealVersion?: number;
   isDealing?: boolean;
   onPlayCard: (cardId: CardId, rect?: DOMRect) => void;
+  onDragStateChange?: (isOverTable: boolean) => void;
 }
 
 export function MyHand({
@@ -29,6 +30,7 @@ export function MyHand({
   dealVersion = 0,
   isDealing = false,
   onPlayCard,
+  onDragStateChange,
 }: MyHandProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerRef = useRef<{
@@ -39,7 +41,14 @@ export function MyHand({
   } | null>(null);
   const suppressedClickRef = useRef<CardId | null>(null);
   const suppressedClickTimerRef = useRef<number | null>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
+  const [dragPreview, setDragPreview] = useState<{
+    cardId: CardId;
+    x: number;
+    y: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
   const [metrics, setMetrics] = useState(() => ({
     containerWidth: typeof window !== "undefined" ? Math.min(window.innerWidth - 16, 464) : 344,
     cardWidth: 54,
@@ -88,6 +97,8 @@ export function MyHand({
       const activePointer = activePointerRef.current;
       if (!activePointer || activePointer.pointerId !== event.pointerId) return;
       activePointerRef.current = null;
+      setDragPreview(null);
+      onDragStateChange?.(false);
 
       const dropTarget = document.querySelector("[data-play-drop-target]");
       if (!dropTarget) return;
@@ -99,28 +110,69 @@ export function MyHand({
       );
       if (!droppedOnTable) return;
 
+      const offsetX = activePointer.start.x - activePointer.rect.left;
+      const offsetY = activePointer.start.y - activePointer.rect.top;
+      const sourceRect = new DOMRect(
+        event.clientX - offsetX,
+        event.clientY - offsetY,
+        activePointer.rect.width,
+        activePointer.rect.height,
+      );
+
       suppressedClickRef.current = activePointer.cardId;
       if (suppressedClickTimerRef.current !== null) {
         window.clearTimeout(suppressedClickTimerRef.current);
       }
       suppressedClickTimerRef.current = window.setTimeout(clearSuppressedClick, 500);
-      onPlayCard(activePointer.cardId, activePointer.rect);
+      onPlayCard(activePointer.cardId, sourceRect);
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const activePointer = activePointerRef.current;
+      if (!activePointer || activePointer.pointerId !== event.pointerId) return;
+      const distanceX = event.clientX - activePointer.start.x;
+      const distanceY = event.clientY - activePointer.start.y;
+      if (Math.hypot(distanceX, distanceY) < 6) return;
+
+      setDragPreview({
+        cardId: activePointer.cardId,
+        x: event.clientX,
+        y: event.clientY,
+        offsetX: activePointer.start.x - activePointer.rect.left,
+        offsetY: activePointer.start.y - activePointer.rect.top,
+      });
+
+      const dropTarget = document.querySelector("[data-play-drop-target]");
+      const bounds = dropTarget?.getBoundingClientRect();
+      onDragStateChange?.(
+        bounds !== undefined &&
+          event.clientX >= bounds.left &&
+          event.clientX <= bounds.right &&
+          event.clientY >= bounds.top &&
+          event.clientY <= bounds.bottom,
+      );
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
       if (activePointerRef.current?.pointerId === event.pointerId) {
         activePointerRef.current = null;
+        setDragPreview(null);
+        onDragStateChange?.(false);
       }
     };
 
     const handleWindowBlur = () => {
       activePointerRef.current = null;
+      setDragPreview(null);
+      onDragStateChange?.(false);
     };
 
+    window.addEventListener("pointermove", handlePointerMove);
     window.addEventListener("pointerup", handlePointerUp);
     window.addEventListener("pointercancel", handlePointerCancel);
     window.addEventListener("blur", handleWindowBlur);
     return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       window.removeEventListener("pointercancel", handlePointerCancel);
       window.removeEventListener("blur", handleWindowBlur);
@@ -128,15 +180,16 @@ export function MyHand({
         window.clearTimeout(suppressedClickTimerRef.current);
       }
     };
-  }, [onPlayCard]);
+  }, [onDragStateChange, onPlayCard]);
 
   const handleCardPointerDown = (cardId: CardId, event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
     activePointerRef.current = {
       pointerId: event.pointerId,
       cardId,
       start: { x: event.clientX, y: event.clientY },
-      rect: event.currentTarget.getBoundingClientRect(),
+      rect,
     };
   };
 
@@ -163,6 +216,7 @@ export function MyHand({
   const cardSize = layout.cardSize;
   const cardWidth = metrics.cardWidth;
   const cardHeight = metrics.cardHeight;
+  const draggingCardId = dragPreview?.cardId;
 
   const availableWidth = Math.max(metrics.containerWidth, cardWidth);
   const animateDeal = dealVersion > 0 && !shouldReduceMotion;
@@ -212,6 +266,7 @@ export function MyHand({
                           cardId={id}
                           size={cardSize}
                           state={state}
+                          className={draggingCardId === id ? "invisible" : ""}
                           onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
                           onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                         />
@@ -225,6 +280,7 @@ export function MyHand({
                       cardId={id}
                       size={cardSize}
                       state={state}
+                      className={draggingCardId === id ? "invisible" : ""}
                       onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
                       onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                     />
@@ -275,6 +331,7 @@ export function MyHand({
                         cardId={id}
                         size={cardSize}
                         state={state}
+                        className={draggingCardId === id ? "invisible" : ""}
                         onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
                         onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                       />
@@ -295,6 +352,7 @@ export function MyHand({
                       cardId={id}
                       size={cardSize}
                       state={state}
+                      className={draggingCardId === id ? "invisible" : ""}
                       onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
                       onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                     />
@@ -305,6 +363,23 @@ export function MyHand({
           );
         })}
       </div>
+      {dragPreview && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[80]"
+          style={{
+            left: dragPreview.x - dragPreview.offsetX,
+            top: dragPreview.y - dragPreview.offsetY,
+          }}
+        >
+          <PlayingCard
+            cardId={dragPreview.cardId}
+            size={cardSize}
+            state="playable"
+            style={{ transform: "none" }}
+          />
+        </div>
+      )}
     </div>
   );
 }

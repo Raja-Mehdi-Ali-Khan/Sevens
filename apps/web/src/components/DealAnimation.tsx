@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
+import { useAppReducedMotion } from "../lib/appSettings";
+import { playActionSound } from "../lib/sounds";
 import emblem from "../assets/brand/emblem.svg";
 
 const SHUFFLE_MS = 1100;
@@ -53,11 +54,15 @@ function CardBack() {
 }
 
 export function DealAnimation({ onComplete }: DealAnimationProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const [dealing, setDealing] = useState(false);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDealing(true), SHUFFLE_MS);
+    playActionSound("shuffle");
+    const timer = window.setTimeout(() => {
+      setDealing(true);
+      playActionSound("deal");
+    }, SHUFFLE_MS);
     return () => window.clearTimeout(timer);
   }, []);
 

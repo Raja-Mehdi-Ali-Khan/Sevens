@@ -42,6 +42,7 @@ export function RoundSummaryScreen({
             <thead className="bg-transparent text-[10px] sm:text-xs font-semibold text-[var(--mut)] uppercase tracking-wider">
               <tr>
                 <th className="px-3 py-2 text-left">Player</th>
+                <th className="px-2 py-2 text-center">Before</th>
                 <th className="px-2 py-2 text-center">Round</th>
                 <th className="px-3 py-2 text-right">Total</th>
               </tr>
@@ -54,6 +55,7 @@ export function RoundSummaryScreen({
                 const isLocal = seat === view.seat;
                 const roundPenalty = view.roundScores?.[seat] ?? 0;
                 const totalPenalty = view.totals[seat] ?? 0;
+                const previousTotal = totalPenalty - roundPenalty;
 
                 return (
                   <tr
@@ -78,10 +80,13 @@ export function RoundSummaryScreen({
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-2 text-center ">
+                    <td className="px-2 py-2 text-center text-[var(--mut)]">
+                      {previousTotal}
+                    </td>
+                    <td className="px-2 py-2 text-center">
                       +{roundPenalty}
                     </td>
-                    <td className="px-3 py-2 text-right  font-bold text-[var(--tx)]">
+                    <td className="px-3 py-2 text-right font-bold text-[var(--tx)]">
                       {totalPenalty} pts
                     </td>
                   </tr>

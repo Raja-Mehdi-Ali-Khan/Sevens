@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { Seat } from "@cardgame/engine";
+import { useAppReducedMotion } from "../lib/appSettings";
 import { hintLabel } from "../lib/hintLabel";
 
 interface PlayerSeatProps {
@@ -27,7 +27,7 @@ export function PlayerSeat({
   passNonce = 0,
   dealVersion = 0,
 }: PlayerSeatProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const [shakeKey, setShakeKey] = useState(0);
 
   useEffect(() => {

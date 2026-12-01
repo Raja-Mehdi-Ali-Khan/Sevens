@@ -1,5 +1,6 @@
-import { AnimatePresence, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
+import { useAppReducedMotion } from "../lib/appSettings";
 import type { Toast } from "../state/gameState";
 
 interface ToastContainerProps {
@@ -8,7 +9,7 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const visibleToasts = toasts.slice(-2);
 
   return (

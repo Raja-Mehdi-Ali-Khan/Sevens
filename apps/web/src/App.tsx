@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, useReducedMotion } from "motion/react";
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from "motion/react";
 import * as m from "motion/react-m";
 import type { CardId, GameEvent, PlayerView, Seat } from "@cardgame/engine";
 import { AnimationLayer, type PendingTapRect } from "./components/AnimationLayer";
@@ -12,6 +12,9 @@ import { TableScreen } from "./components/TableScreen";
 import { ToastContainer } from "./components/ToastContainer";
 import { Watermark } from "./components/Watermark";
 import { tablePreviewLobby, tablePreviewView } from "./dev/previewFixtures";
+import { useAppReducedMotion } from "./lib/appSettings";
+import { playActionSound } from "./lib/sounds";
+import { triggerHaptic } from "./lib/haptics";
 import {
   ErrorMessage,
   LobbyMessage,
@@ -40,7 +43,7 @@ export function App() {
 }
 
 function PreviewTableApp() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const showControls =
     import.meta.env.DEV &&
     new URLSearchParams(window.location.search).get("controls") === "1";
@@ -221,16 +224,20 @@ function PreviewTableApp() {
 }
 
 function ConnectedApp() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useAppReducedMotion();
   const [state, dispatch] = useReducer(appReducer, initialAppState);
   const [loading, setLoading] = useState(false);
   const lobbyRef = useRef<LobbyMessage | null>(null);
   const screenRef = useRef(getScreenName(state));
+  const mySeatRef = useRef<Seat | null>(null);
+  const currentRoundRef = useRef<number | null>(null);
   const pendingTapRef = useRef<PendingTapRect | null>(null);
 
   const screen = getScreenName(state);
   lobbyRef.current = state.lobby;
   screenRef.current = screen;
+  mySeatRef.current = state.mySeat;
+  currentRoundRef.current = state.view?.round ?? null;
 
   const consumePlay = useCallback((id: number) => {
     dispatch({ type: "CONSUME_PLAY", id });
@@ -250,6 +257,10 @@ function ConnectedApp() {
       },
       onEvent: (event: GameEvent) => {
         if (event.type === "card_played") {
+          if (event.auto && event.seat === mySeatRef.current) {
+            triggerHaptic("play");
+            playActionSound("play");
+          }
           const cardId = `${event.card.rank}${event.card.suit}` as CardId;
           dispatch({ type: "SET_RECENT_CARD", cardId });
           dispatch({
@@ -265,6 +276,10 @@ function ConnectedApp() {
             });
           }
         } else if (event.type === "passed") {
+          if (event.seat === mySeatRef.current) {
+            triggerHaptic("pass");
+            playActionSound("pass");
+          }
           dispatch({
             type: "ADD_MOVE_HISTORY",
             event,
@@ -274,6 +289,19 @@ function ConnectedApp() {
           }
         } else if (event.type === "round_started") {
           dispatch({ type: "SET_RECENT_CARD", cardId: null });
+        } else if (
+          event.type === "round_won" &&
+          event.seat === mySeatRef.current &&
+          currentRoundRef.current !== null &&
+          currentRoundRef.current < 7
+        ) {
+          triggerHaptic("round-win");
+          playActionSound("round-win");
+        } else if (event.type === "game_over") {
+          const mySeat = mySeatRef.current;
+          const result = mySeat !== null && event.winners.includes(mySeat) ? "match-win" : "match-loss";
+          triggerHaptic(result);
+          playActionSound(result);
         }
 
         const toast = createToastFromEvent(event, lobbyRef.current);
@@ -298,20 +326,12 @@ function ConnectedApp() {
       },
     });
 
-    // Attempt automatic reconnection if token exists in sessionStorage
+    // Attempt automatic reconnection if a saved token exists.
     const hasToken = netClient.getReconnectionToken() !== null;
     if (hasToken) {
       setLoading(true);
       void netClient
         .tryReconnect()
-        .then((room) => {
-          if (!room) {
-            dispatch({
-              type: "SET_SERVER_ERROR",
-              error: "Reconnection expired or failed: room closed.",
-            });
-          }
-        })
         .finally(() => {
           setLoading(false);
         });
@@ -401,7 +421,9 @@ function ConnectedApp() {
         className={`app-content w-full relative flex flex-col ${
           screen === "table"
             ? "table-app-content max-w-[480px] sm:max-w-[720px] h-[100dvh] min-h-0 overflow-hidden"
-            : `max-w-[480px] min-h-[100dvh] ${screen === "home" ? "overflow-visible" : "overflow-hidden"}`
+            : screen === "lobby"
+              ? "max-w-[480px] h-[100dvh] min-h-0 overflow-hidden"
+              : `max-w-[480px] min-h-[100dvh] ${screen === "home" ? "overflow-visible" : "overflow-hidden"}`
         }`}
       >
         {screen !== "home" && (
@@ -441,7 +463,7 @@ function ConnectedApp() {
           )}
 
           {screen === "lobby" && state.lobby && (
-            <m.div key="lobby" {...screenMotionProps} className="w-full flex-1 flex flex-col">
+            <m.div key="lobby" {...screenMotionProps} className="w-full flex-1 min-h-0 flex flex-col">
               <LobbyScreen
                 lobby={state.lobby}
                 mySeat={state.mySeat}
