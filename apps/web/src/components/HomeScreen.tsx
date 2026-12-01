@@ -123,22 +123,22 @@ export function HomeScreen({
   const joinBusy = loading && pendingAction === "join";
 
   return (
-    <main className="home-screen min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-3 safe-area-pt safe-area-pb safe-area-pl safe-area-pr">
+    <main className="home-screen screen-glow min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-3 safe-area-pt safe-area-pb safe-area-pl safe-area-pr">
       <div className="home-content w-full max-w-[400px] flex flex-col items-center gap-3">
         <img src={emblem} alt="Sevens emblem" width={112} height={112} className="h-28 w-28 shrink-0" />
 
         <header className="text-center">
-          <h1 className="m-0 text-[34px] font-bold tracking-[8px] text-[var(--acc)]">SEVENS</h1>
+          <h1 className="screen-title-gold m-0 text-[34px] font-bold tracking-[8px]">SEVENS</h1>
           <p className="mt-1 text-sm text-[var(--mut)]">A four-player card game. Empty your hand first.</p>
         </header>
 
         {inviteCode && (
-          <div className="home-invite w-full rounded-xl border border-[var(--acc)] px-3 py-2 text-center text-sm text-[var(--acc)]">
+          <div className="home-invite screen-panel-inset w-full rounded-xl border border-[var(--acc)] px-3 py-2 text-center text-sm text-[var(--acc)]">
             {"You\u2019re invited to room "}{inviteCode}
           </div>
         )}
 
-        <form onSubmit={handleFormSubmit} className="home-panel theme-panel w-full rounded-2xl border p-4">
+        <form onSubmit={handleFormSubmit} className="home-panel theme-panel screen-panel w-full rounded-2xl border p-4">
           <label htmlFor="name-input" className="mb-1 block text-sm font-semibold text-[var(--tx)]">
             Your name
           </label>
@@ -210,7 +210,7 @@ export function HomeScreen({
         )}
 
         <details className="home-how w-full text-sm text-[var(--mut)]">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--edge)] px-3 text-[var(--tx)]">
+          <summary className="screen-panel-inset flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--edge)] px-3 text-[var(--tx)]">
             How to play
           </summary>
           <div className="space-y-2 px-2 py-3 leading-relaxed">

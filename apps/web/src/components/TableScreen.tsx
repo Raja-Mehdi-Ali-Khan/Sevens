@@ -181,9 +181,9 @@ export function TableScreen({
   };
 
   return (
-    <div ref={tableScreenRef} className="table-screen relative bg-transparent flex flex-col overflow-hidden select-none">
+    <div ref={tableScreenRef} className="table-screen screen-glow relative bg-transparent flex flex-col overflow-hidden select-none">
       {/* (a) Compact Header */}
-      <header className="table-section-fixed theme-panel relative z-30 rounded-xl px-3 py-2">
+      <header className="table-section-fixed theme-panel screen-panel relative z-30 rounded-xl px-3 py-2">
         <div className="flex items-center gap-2">
           {/* Round Indicator */}
           <div
@@ -363,7 +363,7 @@ export function TableScreen({
       <div className="table-section-fixed table-status text-center">
         <div
           aria-live="polite"
-          className={`inline-block rounded-full px-3.5 py-1 text-sm sm:text-base font-bold text-center leading-tight border ${
+          className={`screen-panel-inset inline-block rounded-full px-3.5 py-1 text-sm sm:text-base font-bold text-center leading-tight border ${
             isMyChoice
               ? "bg-[var(--acc)] text-[var(--acc2t)] border-[var(--acc)] shadow-[var(--glow)]"
               : "theme-panel text-[var(--acc)] border-[var(--edge)]"

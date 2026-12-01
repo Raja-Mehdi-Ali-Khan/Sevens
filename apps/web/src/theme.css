@@ -174,17 +174,37 @@
   min-height: 44px;
   border: 1px solid var(--acc);
   border-radius: 12px;
-  background: var(--acc);
+  background: linear-gradient(105deg, #efd16a, var(--acc) 58%, #b9932e);
   color: var(--acc2t);
   font-weight: 700;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--acc) 20%, transparent);
+  transition: box-shadow 160ms ease, filter 160ms ease;
+}
+
+.theme-button-primary:hover:not(:disabled) {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--acc) 42%, transparent);
+  filter: brightness(1.04);
+}
+
+.theme-button-primary:focus-visible,
+.theme-button-secondary:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
 }
 
 .theme-button-secondary {
   min-height: 44px;
   border: 1px solid var(--edge);
   border-radius: 12px;
-  background: var(--chip);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--chip) 84%, var(--acc) 16%), var(--chip) 72%);
   color: var(--tx);
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.theme-button-secondary:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--acc) 72%, var(--edge));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--acc) 18%, transparent), inset 0 1px rgb(255 255 255 / 5%);
 }
 
 .theme-input {
@@ -202,11 +222,12 @@
 
 .theme-badge {
   border-radius: 6px;
-  background: var(--acc2);
+  background: linear-gradient(105deg, #efd16a, var(--acc) 58%, #b9932e);
   color: var(--acc2t);
   padding: 2px 6px;
   font-size: 11px;
   font-weight: 700;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--acc) 20%, transparent);
 }
 
 .theme-toast {
@@ -215,14 +236,48 @@
   color: var(--tx);
 }
 
+.screen-glow,
 .game-over-screen {
   background: radial-gradient(ellipse at 50% 35%, rgb(212 175 55 / 9%), transparent 58%);
 }
 
+.screen-panel,
 .game-over-panel {
   border: 1px solid color-mix(in srgb, var(--edge) 80%, transparent);
   background: linear-gradient(155deg, color-mix(in srgb, var(--chip) 86%, var(--acc) 14%), var(--chip) 42%);
   box-shadow: 0 24px 70px rgb(0 0 0 / 42%), inset 0 1px rgb(255 255 255 / 3%);
+}
+
+.screen-panel-inset {
+  border: 1px solid color-mix(in srgb, var(--edge) 72%, var(--acc) 18%);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--chip) 87%, var(--acc) 13%), color-mix(in srgb, var(--chip) 96%, transparent));
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%), 0 8px 18px rgb(0 0 0 / 22%);
+}
+
+.screen-title-gold {
+  background: linear-gradient(105deg, #f5df95, var(--acc) 56%, #b9932e);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--acc) 20%, transparent));
+  -webkit-text-fill-color: transparent;
+}
+
+.home-content > img {
+  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--acc) 30%, transparent));
+}
+
+.lobby-screen .theme-panel:not(.screen-panel) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--chip) 88%, var(--acc) 12%), var(--chip) 76%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+}
+
+.lobby-screen .theme-turn {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 20%, transparent);
+}
+
+.round-summary-screen .theme-winner-row {
+  background: linear-gradient(105deg, #efd16a, #d4af37 58%, #b9932e);
+  color: var(--acc2t);
 }
 
 .game-over-medallion {
@@ -316,12 +371,14 @@
 
 .theme-score-pill {
   min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--edge) 80%, var(--acc) 12%);
   border-radius: 999px;
-  background: var(--chip);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--chip) 86%, var(--acc) 14%), var(--chip) 72%);
   color: var(--tx);
   padding: 8px 12px;
   font-size: 14px;
   font-weight: 600;
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
 }
 
 .theme-seat {
@@ -445,7 +502,7 @@
 .theme-oval-table {
   border: 1.5px solid var(--edge);
   border-radius: 50%;
-  padding: 36px 44px 24px;
+  padding: clamp(36px, 6.1vh, 52px) 44px clamp(24px, 4.9vh, 42px);
   background: radial-gradient(
     ellipse at 50% 50%,
     color-mix(in srgb, var(--chip) 90%, var(--acc) 10%),
@@ -465,7 +522,7 @@
 
 @media (min-width: 640px) {
   .theme-oval-table {
-    padding: 40px 96px 30px;
+    padding: clamp(40px, 6vh, 56px) 96px clamp(30px, 4.5vh, 42px);
   }
 }
 

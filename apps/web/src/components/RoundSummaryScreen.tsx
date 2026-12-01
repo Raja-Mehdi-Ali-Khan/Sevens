@@ -22,13 +22,13 @@ export function RoundSummaryScreen({
   const seats: Seat[] = [0, 1, 2, 3];
 
   return (
-    <div className="round-summary-screen h-[100dvh] min-h-0 bg-transparent flex flex-col justify-between p-3 sm:p-6 overflow-y-auto safe-top safe-bottom select-none">
-      <div className="theme-panel max-w-md w-full mx-auto rounded-2xl p-4 sm:p-6 space-y-5 my-auto">
+    <div className="round-summary-screen screen-glow h-[100dvh] min-h-0 bg-transparent flex flex-col justify-between p-3 sm:p-6 overflow-y-auto safe-top safe-bottom select-none">
+      <div className="theme-panel screen-panel max-w-md w-full mx-auto rounded-2xl p-4 sm:p-6 space-y-5 my-auto">
         <div className="text-center space-y-1.5">
           <span className="theme-badge uppercase tracking-wider inline-block">
             Round {view.round} Completed
           </span>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--tx)]">
+          <h2 className="screen-title-gold text-xl sm:text-2xl font-extrabold">
             {winnerName} won the round!
           </h2>
           <p className="text-xs text-[var(--mut)]">
@@ -37,7 +37,7 @@ export function RoundSummaryScreen({
         </div>
 
         {/* Scores Table */}
-        <div className="overflow-hidden border border-[var(--edge)] rounded-xl">
+        <div className="screen-panel-inset overflow-hidden border border-[var(--edge)] rounded-xl">
           <table className="min-w-full divide-y divide-[var(--edge)] text-xs sm:text-sm">
             <thead className="bg-transparent text-[10px] sm:text-xs font-semibold text-[var(--mut)] uppercase tracking-wider">
               <tr>
@@ -108,7 +108,7 @@ export function RoundSummaryScreen({
 
         {/* Auto Next Round Note */}
         <div className="text-center pt-1">
-          <div className="theme-panel inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full">
+          <div className="theme-panel screen-panel-inset inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full">
             <span className="w-2 h-2 rounded-full bg-[var(--acc)]" />
             <span>Next round starts automatically...</span>
           </div>
