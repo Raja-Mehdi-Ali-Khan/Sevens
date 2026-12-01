@@ -1,4 +1,4 @@
-import { type CSSProperties, type MouseEvent } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEventHandler } from "react";
 import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { CardId } from "@cardgame/engine";
@@ -19,6 +19,7 @@ export interface PlayingCardProps {
   style?: CSSProperties;
   dataTile?: CardId;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPointerDown?: PointerEventHandler<HTMLButtonElement>;
 }
 
 export function PlayingCard({
@@ -30,6 +31,7 @@ export function PlayingCard({
   style,
   dataTile,
   onClick,
+  onPointerDown,
 }: PlayingCardProps) {
   const shouldReduceMotion = useReducedMotion();
   const alt = cardAltText(cardId);
@@ -58,7 +60,8 @@ export function PlayingCard({
     : "";
 
   // Common wrapper styles
-  const baseClasses = `relative select-none touch-manipulation rounded flex items-center justify-center ${sizeClasses} ${stateClasses} ${recentClasses} ${className}`;
+  const gestureClasses = isCardPlayable && onPointerDown ? "touch-none" : "";
+  const baseClasses = `relative select-none touch-manipulation rounded flex items-center justify-center ${sizeClasses} ${stateClasses} ${recentClasses} ${gestureClasses} ${className}`;
 
   // 'tile' mode is drawn with CSS and text for compact mini tiles
   if (size === "tile") {
@@ -73,6 +76,7 @@ export function PlayingCard({
           <button
             type="button"
             onClick={onClick}
+            onPointerDown={onPointerDown}
             disabled={isCardDimmed}
             aria-label={alt}
             style={style}
@@ -106,6 +110,7 @@ export function PlayingCard({
         <button
           type="button"
           onClick={onClick}
+          onPointerDown={onPointerDown}
           disabled={isCardDimmed}
           aria-label={alt}
           style={style}
@@ -159,6 +164,7 @@ export function PlayingCard({
         <m.button
           type="button"
           onClick={onClick}
+          onPointerDown={onPointerDown}
           whileTap={{ scale: 0.96, transition: { duration: 0.08 } }}
           aria-label={alt}
           style={style}
@@ -174,6 +180,7 @@ export function PlayingCard({
       <button
         type="button"
         onClick={onClick}
+        onPointerDown={onPointerDown}
         disabled={isCardDimmed}
         aria-label={alt}
         style={style}

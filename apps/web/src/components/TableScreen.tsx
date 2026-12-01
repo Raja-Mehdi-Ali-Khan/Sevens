@@ -261,7 +261,7 @@ export function TableScreen({
       {/* (b) Large Oval Table with Players Seated On Boundary */}
       <main className="table-board-region relative">
         <div className="w-full flex-1 min-h-0 flex items-center justify-center py-6 px-2 sm:py-7 sm:px-10">
-          <div className="theme-oval-table relative w-[calc(100%-64px)] max-w-[460px] sm:w-full sm:max-w-[580px] mx-auto">
+          <div data-play-drop-target="true" className="theme-oval-table relative w-[calc(100%-64px)] max-w-[460px] sm:w-full sm:max-w-[580px] mx-auto">
             {/* Top seat centered on top oval boundary */}
             {opponents.find((o) => o.position === "top") && (() => {
               const seat = opponents.find((o) => o.position === "top")!.seat;

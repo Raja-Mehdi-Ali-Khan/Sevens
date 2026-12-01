@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import type { Card, CardId } from "@cardgame/engine";
+import { isCardSwipeToTable, type PointerPoint } from "../lib/cardGesture";
 import { computeHandLayout, splitHandIntoRows } from "../lib/handLayout";
 import { sortHand } from "../lib/cards";
 import { PlayingCard } from "./PlayingCard";
@@ -24,6 +31,14 @@ export function MyHand({
   onPlayCard,
 }: MyHandProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const activePointerRef = useRef<{
+    pointerId: number;
+    cardId: CardId;
+    start: PointerPoint;
+    rect: DOMRect;
+  } | null>(null);
+  const suppressedClickRef = useRef<CardId | null>(null);
+  const suppressedClickTimerRef = useRef<number | null>(null);
   const shouldReduceMotion = useReducedMotion();
   const [metrics, setMetrics] = useState(() => ({
     containerWidth: typeof window !== "undefined" ? Math.min(window.innerWidth - 16, 464) : 344,
@@ -62,6 +77,84 @@ export function MyHand({
       window.removeEventListener("resize", updateWidth);
     };
   }, []);
+
+  useEffect(() => {
+    const clearSuppressedClick = () => {
+      suppressedClickRef.current = null;
+      suppressedClickTimerRef.current = null;
+    };
+
+    const handlePointerUp = (event: PointerEvent) => {
+      const activePointer = activePointerRef.current;
+      if (!activePointer || activePointer.pointerId !== event.pointerId) return;
+      activePointerRef.current = null;
+
+      const dropTarget = document.querySelector("[data-play-drop-target]");
+      if (!dropTarget) return;
+      const bounds = dropTarget.getBoundingClientRect();
+      const droppedOnTable = isCardSwipeToTable(
+        activePointer.start,
+        { x: event.clientX, y: event.clientY },
+        { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+      );
+      if (!droppedOnTable) return;
+
+      suppressedClickRef.current = activePointer.cardId;
+      if (suppressedClickTimerRef.current !== null) {
+        window.clearTimeout(suppressedClickTimerRef.current);
+      }
+      suppressedClickTimerRef.current = window.setTimeout(clearSuppressedClick, 500);
+      onPlayCard(activePointer.cardId, activePointer.rect);
+    };
+
+    const handlePointerCancel = (event: PointerEvent) => {
+      if (activePointerRef.current?.pointerId === event.pointerId) {
+        activePointerRef.current = null;
+      }
+    };
+
+    const handleWindowBlur = () => {
+      activePointerRef.current = null;
+    };
+
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("blur", handleWindowBlur);
+      if (suppressedClickTimerRef.current !== null) {
+        window.clearTimeout(suppressedClickTimerRef.current);
+      }
+    };
+  }, [onPlayCard]);
+
+  const handleCardPointerDown = (cardId: CardId, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    activePointerRef.current = {
+      pointerId: event.pointerId,
+      cardId,
+      start: { x: event.clientX, y: event.clientY },
+      rect: event.currentTarget.getBoundingClientRect(),
+    };
+  };
+
+  const handleCardClick = (
+    cardId: CardId,
+    event: ReactMouseEvent<HTMLButtonElement>,
+  ) => {
+    if (suppressedClickRef.current === cardId) {
+      suppressedClickRef.current = null;
+      if (suppressedClickTimerRef.current !== null) {
+        window.clearTimeout(suppressedClickTimerRef.current);
+        suppressedClickTimerRef.current = null;
+      }
+      return;
+    }
+
+    onPlayCard(cardId, event.currentTarget.getBoundingClientRect());
+  };
 
   const sortedCards = sortHand(hand);
   const layout = computeHandLayout(sortedCards.length, metrics.containerWidth, metrics.cardWidth);
@@ -119,7 +212,8 @@ export function MyHand({
                           cardId={id}
                           size={cardSize}
                           state={state}
-                          onClick={isPlayable ? (e) => onPlayCard(id, e.currentTarget.getBoundingClientRect()) : undefined}
+                          onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
+                          onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                         />
                       </m.div>
                     );
@@ -131,7 +225,8 @@ export function MyHand({
                       cardId={id}
                       size={cardSize}
                       state={state}
-                      onClick={isPlayable ? (e) => onPlayCard(id, e.currentTarget.getBoundingClientRect()) : undefined}
+                      onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
+                      onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                     />
                   );
                 })}
@@ -180,7 +275,8 @@ export function MyHand({
                         cardId={id}
                         size={cardSize}
                         state={state}
-                        onClick={isPlayable ? (e) => onPlayCard(id, e.currentTarget.getBoundingClientRect()) : undefined}
+                        onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
+                        onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                       />
                     </m.div>
                   );
@@ -199,7 +295,8 @@ export function MyHand({
                       cardId={id}
                       size={cardSize}
                       state={state}
-                      onClick={isPlayable ? (e) => onPlayCard(id, e.currentTarget.getBoundingClientRect()) : undefined}
+                      onClick={isPlayable ? (event) => handleCardClick(id, event) : undefined}
+                      onPointerDown={isPlayable ? (event) => handleCardPointerDown(id, event) : undefined}
                     />
                   </div>
                 );
