@@ -28,6 +28,10 @@ interface TableScreenProps {
   onLeaveRoom: () => void;
 }
 
+function getFullscreenContainer(screen: HTMLDivElement | null): HTMLElement | null {
+  return screen?.closest<HTMLElement>(".app-shell") ?? screen;
+}
+
 export function TableScreen({
   view,
   lobby,
@@ -152,11 +156,12 @@ export function TableScreen({
 
   useEffect(() => {
     const syncFullscreenState = () => {
-      const active = document.fullscreenElement === tableScreenRef.current;
+      const active = document.fullscreenElement === getFullscreenContainer(tableScreenRef.current);
       setIsFullscreen(active);
       if (active) setFullscreenMessage(null);
     };
 
+    syncFullscreenState();
     document.addEventListener("fullscreenchange", syncFullscreenState);
     return () => document.removeEventListener("fullscreenchange", syncFullscreenState);
   }, []);
@@ -168,13 +173,13 @@ export function TableScreen({
         return;
       }
 
-      const screen = tableScreenRef.current;
-      if (!screen?.requestFullscreen) {
+      const container = getFullscreenContainer(tableScreenRef.current);
+      if (!container?.requestFullscreen) {
         setFullscreenMessage("Fullscreen isn't supported by this browser. Add the game to your Home Screen to hide browser controls.");
         return;
       }
 
-      await screen.requestFullscreen({ navigationUI: "hide" });
+      await container.requestFullscreen({ navigationUI: "hide" });
     } catch {
       setFullscreenMessage("Fullscreen couldn't start. Try adding the game to your Home Screen for an app-like view.");
     }
